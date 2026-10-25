@@ -52,6 +52,9 @@ func _run_test() -> void:
 	if controller._estimate_travel_cost(expected_duration) != expected_cost:
 		_fail("el costo estimado no coincide con ceil(duración / 5)")
 		return
+	if controller._estimate_travel_cost(100.1) != 21:
+		_fail("el costo no redondeó hacia arriba una duración con intervalo parcial")
+		return
 	var original_speed: Variant = controller._game_data["ship"]["speed"]
 	var original_boat_speed: Variant = controller._game_data.get("boat_types", {}).get("rowboat", {}).get("speed", null)
 	controller._game_data["ship"]["speed"] = 0.0
