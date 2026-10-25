@@ -70,6 +70,9 @@ func _ready() -> void:
 		destination_dialog.confirmed.connect(_on_destination_confirmed)
 	if event_dialog and not event_dialog.confirmed.is_connected(_on_event_acknowledged):
 		event_dialog.confirmed.connect(_on_event_acknowledged)
+	_connect_debug_button("../UI/DebugPanel/DebugVBox/BtnForceEvent", _on_debug_event_pressed)
+	_connect_debug_button("../UI/DebugPanel/DebugVBox/BtnForceAdrift", _on_debug_adrift_pressed)
+	_connect_debug_button("../UI/DebugPanel/DebugVBox/BtnForceSunk", _on_debug_sunk_pressed)
 	_refresh_ui()
 
 
@@ -123,6 +126,28 @@ func force_state_for_debug(to_state: State) -> void:
 	if to_state == State.EVENT:
 		_event_data = _make_test_event()
 	request_state(to_state, {"debug": true, "event": _event_data})
+
+
+func _connect_debug_button(node_path: NodePath, callback: Callable) -> void:
+	var button := get_node_or_null(node_path) as Button
+	if button and not button.pressed.is_connected(callback):
+		button.pressed.connect(callback)
+
+
+func _on_debug_event_pressed() -> void:
+	force_state_for_debug(State.EVENT)
+	if event_dialog:
+		event_dialog.title = str(_event_data.get("title", "Evento de altamar"))
+		event_dialog.dialog_text = str(_event_data.get("description", "Evento de prueba."))
+		event_dialog.popup_centered()
+
+
+func _on_debug_adrift_pressed() -> void:
+	force_state_for_debug(State.ADRIFT)
+
+
+func _on_debug_sunk_pressed() -> void:
+	force_state_for_debug(State.SUNK)
 
 
 func _on_cta_pressed() -> void:
