@@ -14,6 +14,7 @@ func _initialize() -> void:
 		"trigger_chance": 0.1,
 		"risk_level": "low"
 	}
+	var combat_base := _with(base, {"type": "combat"})
 	var choices := [
 		{"id": "a", "label": "Opción A"},
 		{"id": "b", "label": "Opción B"}
@@ -24,8 +25,8 @@ func _initialize() -> void:
 	_expect_ok("effects vacío", _with(base, {"effects": {}}))
 	_expect_ok("float entero", _with(base, {"effects": {"hull_damage": 5.0}}))
 	_expect_ok("auto_resolve true", _with(base, {"auto_resolve": true}))
-	_expect_ok("choices sin auto_resolve explícito", _with(base, {"choices": choices}))
-	_expect_ok("choices con auto_resolve false", _with(base, {"auto_resolve": false, "choices": choices}))
+	_expect_ok("choices sin auto_resolve explícito", _with(combat_base, {"choices": choices}))
+	_expect_ok("choices con auto_resolve false", _with(combat_base, {"auto_resolve": false, "choices": choices}))
 
 	_expect_fail("evento no Dictionary", null)
 	_expect_fail("effects no Dictionary", _with(base, {"effects": 3}))
@@ -34,15 +35,16 @@ func _initialize() -> void:
 	_expect_fail("daño decimal", _with(base, {"effects": {"hull_damage": 2.5}}))
 	_expect_fail("daño texto", _with(base, {"effects": {"hull_damage": "5"}}))
 	_expect_fail("doblones decimales", _with(base, {"effects": {"doubloons_delta": 0.5}}))
-	_expect_fail("choices no Array", _with(base, {"choices": "x"}))
-	_expect_fail("una sola opción", _with(base, {"choices": [{"id": "a", "label": "A"}]}))
-	_expect_fail("id repetido", _with(base, {"choices": [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}]}))
-	_expect_fail("opción sin label", _with(base, {"choices": [{"id": "a", "label": "A"}, {"id": "b"}]}))
-	_expect_fail("label vacío", _with(base, {"choices": [{"id": "a", "label": " "}, {"id": "b", "label": "B"}]}))
-	_expect_fail("opción con effects inválido", _with(base, {"choices": [{"id": "a", "label": "A", "effects": {"hull_damage": -1}}, {"id": "b", "label": "B"}]}))
+	_expect_fail("choices solo se permite en combate", _with(base, {"choices": choices}))
+	_expect_fail("choices no Array", _with(combat_base, {"choices": "x"}))
+	_expect_fail("una sola opción", _with(combat_base, {"choices": [{"id": "a", "label": "A"}]}))
+	_expect_fail("id repetido", _with(combat_base, {"choices": [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}]}))
+	_expect_fail("opción sin label", _with(combat_base, {"choices": [{"id": "a", "label": "A"}, {"id": "b"}]}))
+	_expect_fail("label vacío", _with(combat_base, {"choices": [{"id": "a", "label": " "}, {"id": "b", "label": "B"}]}))
+	_expect_fail("opción con effects inválido", _with(combat_base, {"choices": [{"id": "a", "label": "A", "effects": {"hull_damage": -1}}, {"id": "b", "label": "B"}]}))
 	_expect_fail("auto_resolve no booleano", _with(base, {"auto_resolve": "sí"}))
-	_expect_fail("auto_resolve true con choices", _with(base, {"auto_resolve": true, "choices": choices}))
-	_expect_fail("auto_resolve false sin choices", _with(base, {"auto_resolve": false}))
+	_expect_fail("auto_resolve true con choices", _with(combat_base, {"auto_resolve": true, "choices": choices}))
+	_expect_fail("auto_resolve false sin choices", _with(combat_base, {"auto_resolve": false}))
 
 	var data := GameData.load_state()
 	if data.is_empty():
