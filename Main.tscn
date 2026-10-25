@@ -145,7 +145,7 @@ text = "Forzar SUNK"
 
 [node name="DestinationDialog" type="ConfirmationDialog" parent="UI"]
 title = "Seleccionar destino"
-custom_minimum_size = Vector2(420, 0)
+size = Vector2i(420, 190)
 ok_button_text = "Zarpar"
 
 [node name="DestinationHelp" type="Label" parent="UI/DestinationDialog"]
