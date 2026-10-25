@@ -43,6 +43,7 @@ var dobloons_onboard: int = 20
 var hull_hp: int = 100
 var hull_max: int = 100
 var travel_elapsed: float = 0.0
+var _last_eta_second: int = -1
 var event_triggered_this_trip: bool = false
 var current_destination: Dictionary = {}
 var destination_catalog: Array = []
@@ -190,6 +191,10 @@ func _process(delta: float) -> void:
 		return
 	var previous_elapsed := travel_elapsed
 	travel_elapsed += delta
+	var eta_second := int(ceil(maxf(0.0, simulated_travel_seconds - travel_elapsed)))
+	if eta_second != _last_eta_second:
+		_last_eta_second = eta_second
+		_refresh_ui()
 	var expected_burn := int(floor(travel_elapsed / 5.0))
 	var actual_burn := int(floor(previous_elapsed / 5.0))
 	if expected_burn > actual_burn:
@@ -340,6 +345,7 @@ func _on_cta_pressed() -> void:
 			hull_hp = mini(25, hull_max)
 			dobloons_onboard = emergency_doubloons
 			travel_elapsed = 0.0
+			_last_eta_second = -1
 			event_triggered_this_trip = false
 			current_destination = {}
 			current_risk_level = "low"
@@ -364,6 +370,7 @@ func _on_destination_confirmed() -> void:
 	current_destination = destination.duplicate(true)
 	simulated_travel_seconds = float(destination.get("travel_seconds", simulated_travel_seconds))
 	travel_elapsed = 0.0
+	_last_eta_second = -1
 	event_triggered_this_trip = false
 	current_risk_level = str(_game_data.get("ship", {}).get("risk_level", "low"))
 	_log("DESTINATION_SELECTED", "Destino seleccionado desde JSON", {
