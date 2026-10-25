@@ -344,6 +344,8 @@ func _on_destination_confirmed() -> void:
 
 func _on_event_acknowledged() -> void:
 	_log("DIALOG_CONFIRMED", "EventDialog confirmado con Continuar", {"event_id": _event_data.get("id", "")})
+	if event_dialog:
+		event_dialog.hide()
 	resolve_event(State.PORT_TRAVEL, {"result": "EVENT_ACKNOWLEDGED", "event_id": _event_data.get("id", "")})
 
 
