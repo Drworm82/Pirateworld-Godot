@@ -84,7 +84,45 @@ func _run_test() -> void:
 	print("[S2-TEST] Duración aplicada: ", int(controller.simulated_travel_seconds), " s")
 	print("[S2-TEST] Costo descontado: 10; saldo restante: ", controller.dobloons_onboard)
 
-	# Simulate reaching the end of the trip without relying on random events.
+	# Force a catalog event deterministically at the midpoint.
+	var forced_event: Dictionary = controller.event_catalog[0].duplicate(true)
+	forced_event["trigger_chance"] = 1.0
+	controller.event_catalog = [forced_event]
+	controller.travel_elapsed = 29.9
+	controller._process(0.2)
+	if controller.current_state != controller.State.EVENT:
+		printerr("[S2-TEST] ERROR: el evento forzado no llevó al estado EVENT")
+		quit(1)
+		return
+	if str(controller._event_data.get("id", "")) != str(forced_event.get("id", "")):
+		printerr("[S2-TEST] ERROR: el evento activo no coincide con el catálogo")
+		quit(1)
+		return
+	print("[S2-TEST] Evento de catálogo activado: ", controller._event_data.get("id"))
+
+	controller._on_event_acknowledged()
+	if controller.current_state != controller.State.PORT_TRAVEL:
+		printerr("[S2-TEST] ERROR: confirmar evento no reanudó el viaje")
+		quit(1)
+		return
+	print("[S2-TEST] Confirmar evento reanuda el viaje")
+
+	# Check pause and resume transitions.
+	if not controller.request_state(controller.State.PAUSED_AT_SEA):
+		printerr("[S2-TEST] ERROR: no se pudo pausar el viaje")
+		quit(1)
+		return
+	if controller.current_state != controller.State.PAUSED_AT_SEA:
+		printerr("[S2-TEST] ERROR: el estado de pausa no se aplicó")
+		quit(1)
+		return
+	if not controller.request_state(controller.State.PORT_TRAVEL):
+		printerr("[S2-TEST] ERROR: no se pudo reanudar el viaje")
+		quit(1)
+		return
+	print("[S2-TEST] Pausa y reanudación correctas")
+
+	# Complete the remaining trip without another random event.
 	controller.event_triggered_this_trip = true
 	controller.travel_elapsed = controller.simulated_travel_seconds - 0.1
 	controller._process(0.2)
@@ -103,5 +141,5 @@ func _run_test() -> void:
 
 	print("[S2-TEST] Llegada a Puerto B: correcta")
 	print("[S2-TEST] Destino y temporizador limpiados")
-	print("[S2-TEST] INTEGRACIÓN, INICIO Y FINAL DE VIAJE CORRECTOS")
+	print("[S2-TEST] INTEGRACIÓN, EVENTOS, PAUSA Y VIAJE COMPLETADOS")
 	quit(0)
