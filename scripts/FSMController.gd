@@ -385,6 +385,27 @@ func _refresh_ui() -> void:
 	_log("UI_REFRESHED", "HUD actualizado", _snapshot())
 
 
+func _state_name(state: State) -> String:
+	return State.keys()[int(state)]
+
+
+func _log(event_type: String, message: String, details: Dictionary = {}, is_error: bool = false) -> void:
+	_log_sequence += 1
+	var entry := {
+		"seq": _log_sequence,
+		"time_sec": snappedf(Time.get_ticks_msec() / 1000.0, 0.001),
+		"event": event_type,
+		"state": _state_name(current_state),
+		"message": message,
+		"details": details
+	}
+	var line := "[PWLOG] " + JSON.stringify(entry)
+	if is_error:
+		push_error(line)
+	else:
+		print(line)
+
+
 func _snapshot() -> Dictionary:
 	return {
 		"state": _state_name(current_state),
