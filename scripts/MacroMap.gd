@@ -80,8 +80,8 @@ func _draw() -> void:
 				draw_circle(ship_position, 10.0, Color("#071f2a"))
 				draw_circle(ship_position, 7.0, SHIP_COLOR)
 				draw_line(ship_position + Vector2(-8, 0), ship_position + Vector2(8, 0), Color("#071f2a"), 2.0)
-				var percent := int(round(progress * 100.0))
-				draw_string(ThemeDB.fallback_font, ship_position + Vector2(14, -12), "Barco %d%%" % percent, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, SHIP_COLOR)
+				# Keep the ship marker compact; progress is shown in the navigation HUD to
+				# avoid colliding with the origin/destination labels near route endpoints.
 
 	for destination in destinations:
 		if typeof(destination) != TYPE_DICTIONARY or not destination.has("x") or not destination.has("y"):
@@ -102,11 +102,12 @@ func _draw() -> void:
 
 	if int(controller.current_state) in [2, 3, 4] and not current_destination.is_empty():
 		var duration_text := "%d s" % int(ceil(maxf(0.0, float(controller.simulated_travel_seconds) - float(controller.travel_elapsed))))
-		draw_string(ThemeDB.fallback_font, Vector2(22, 130), "NAVEGACIÓN  ·  %s  ·  ETA %s" % [str(current_destination.get("name", "Destino")), duration_text], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f2f6f7"))
+		var progress_text := "%d%%" % int(round(clampf(float(controller.travel_elapsed) / maxf(0.001, float(controller.simulated_travel_seconds)), 0.0, 1.0) * 100.0))
+		draw_string(ThemeDB.fallback_font, Vector2(22, 130), "NAVEGACIÓN  ·  %s  ·  ETA %s  ·  %s" % [str(current_destination.get("name", "Destino")), duration_text, progress_text], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f2f6f7"))
 	else:
 		var selected_id := str(selected_destination.get("id", ""))
-		if selected_id.is_empty():
-			draw_string(ThemeDB.fallback_font, Vector2(22, 130), "MAPA DE NAVEGACIÓN  ·  Haz clic en un puerto para ver sus opciones", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f2f6f7"))
+		if selected_id.is_empty() or selected_id == origin_id:
+			draw_string(ThemeDB.fallback_font, Vector2(22, 130), "MAPA DE NAVEGACIÓN  ·  Haz clic en otro puerto para elegir destino", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f2f6f7"))
 		else:
 			var selected_name := str(selected_destination.get("name", selected_id))
 			var selected_cost := int(selected_destination.get("cost", 0))
