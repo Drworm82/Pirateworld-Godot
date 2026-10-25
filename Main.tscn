@@ -6,18 +6,6 @@
 
 [node name="FSMController" type="Node" parent="."]
 script = ExtResource("1_fsm")
-cta_button = NodePath("../UI/BottomNav/BottomHBox/CenterCTA")
-status_label = NodePath("../UI/TopBar/TopVBox/StatusLabel")
-hull_label = NodePath("../UI/TopBar/TopVBox/ShipStats/HullLabel")
-doubloons_label = NodePath("../UI/TopBar/TopVBox/ShipStats/DoubloonsLabel")
-eta_label = NodePath("../UI/TopBar/TopVBox/ShipStats/EtaLabel")
-risk_label = NodePath("../UI/TopBar/TopVBox/ShipStats/RiskLabel")
-destination_dialog = NodePath("../UI/DestinationDialog")
-event_dialog = NodePath("../UI/EventDialog")
-debug_panel = NodePath("../UI/DebugPanel")
-force_event_button = NodePath("../UI/DebugPanel/DebugVBox/BtnForceEvent")
-force_adrift_button = NodePath("../UI/DebugPanel/DebugVBox/BtnForceAdrift")
-force_sunk_button = NodePath("../UI/DebugPanel/DebugVBox/BtnForceSunk")
 
 [node name="World" type="Node2D" parent="."]
 
