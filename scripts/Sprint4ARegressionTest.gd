@@ -200,12 +200,12 @@ func _run_test() -> void:
 		return
 	print("[S5-3-TEST] Agotamiento de doblones en una emergencia simulada lleva a ADRIFT sin saldo negativo: OK")
 
-	# Emergency recovery must resume the same trip without resetting its destination.
+	# ADRIFT recovery grants emergency fuel and restarts the same route from origin.
 	var emergency_destination_id: String = str(controller.current_destination.get("id", ""))
-	var elapsed_before_recovery: float = controller.travel_elapsed
+	var emergency_origin_id: String = controller.origin_id
 	controller._on_cta_pressed()
 	if controller.current_state != controller.State.PORT_TRAVEL:
-		_fail("la recuperación de ADRIFT no reanudó el viaje")
+		_fail("la recuperación de ADRIFT no reinició el viaje")
 		return
 	if controller.dobloons_onboard != controller.emergency_doubloons:
 		_fail("la recuperación no entregó exactamente el combustible de emergencia")
@@ -213,12 +213,28 @@ func _run_test() -> void:
 	if str(controller.current_destination.get("id", "")) != emergency_destination_id:
 		_fail("la recuperación perdió el destino activo")
 		return
-	if controller.travel_elapsed >= elapsed_before_recovery:
-		_fail("la recuperación no aplicó el retroceso de cinco segundos previsto")
+	if controller.origin_id != emergency_origin_id:
+		_fail("la recuperación cambió el puerto de origen")
+		return
+	if not is_zero_approx(controller.travel_elapsed) or controller.last_consumed_tick != 0:
+		_fail("la recuperación no reinició el progreso y el contador de consumo")
+		return
+	if controller.event_triggered_this_trip:
+		_fail("la recuperación no reinició el indicador de evento del viaje")
 		return
 	if controller.dobloons_onboard < 0:
 		_fail("el saldo quedó negativo después de la recuperación")
 		return
-	print("[S5-3-TEST] Recuperación desde ADRIFT repone combustible y reanuda la misma ruta: OK")
+	# Crossing the first five-second interval after restart charges it once only.
+	controller.event_triggered_this_trip = true
+	controller._process(5.0)
+	if controller.last_consumed_tick != 1 or controller.dobloons_onboard != controller.emergency_doubloons - 1:
+		_fail("el consumo tras reiniciar no cobró exactamente un intervalo")
+		return
+	controller._process(0.1)
+	if controller.last_consumed_tick != 1 or controller.dobloons_onboard != controller.emergency_doubloons - 1:
+		_fail("se volvió a cobrar un intervalo ya consumido tras la recuperación")
+		return
+	print("[S5-3-TEST] ADRIFT reinicia la ruta desde el origen y evita cobros duplicados: OK")
 	print("[S5-3-TEST] TODAS LAS PRUEBAS DE REGRESIÓN COMPLETADAS")
 	quit(0)
