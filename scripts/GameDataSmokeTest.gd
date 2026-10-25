@@ -89,7 +89,7 @@ func _run_test() -> void:
 	var forced_event: Dictionary = controller.event_catalog[0].duplicate(true)
 	forced_event["trigger_chance"] = 1.0
 	controller.event_catalog = [forced_event]
-	controller.travel_elapsed = 29.9
+	controller.travel_elapsed = 49.9
 	controller._process(0.2)
 	if controller.current_state != controller.State.EVENT:
 		printerr("[S2-TEST] ERROR: el evento forzado no llevó al estado EVENT")
