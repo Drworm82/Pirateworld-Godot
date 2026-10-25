@@ -1,0 +1,148 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("_run_test")
+
+
+func _fail(message: String) -> void:
+	printerr("[S4A-TEST] ERROR: ", message)
+	quit(1)
+
+
+func _run_test() -> void:
+	var data: Dictionary = GameData.load_state()
+	if data.is_empty():
+		_fail("GameData.load_state no devolvió datos válidos")
+		return
+
+	# Old S2 schema must remain valid without any Macro navigation fields.
+	var old_schema: Dictionary = data.duplicate(true)
+	old_schema.erase("origin_id")
+	old_schema["ship"].erase("speed")
+	for destination in old_schema["destinations"]:
+		destination.erase("x")
+		destination.erase("y")
+	if not GameData._validate(old_schema):
+		_fail("el esquema antiguo de S2 dejó de ser válido")
+		return
+	print("[S4A-TEST] Compatibilidad con esquema S2 sin campos nuevos: OK")
+
+	var packed_scene := load("res://Main.tscn") as PackedScene
+	if packed_scene == null:
+		_fail("no se pudo cargar Main.tscn")
+		return
+	var main_scene := packed_scene.instantiate()
+	root.add_child(main_scene)
+	await process_frame
+	var controller = main_scene.get_node_or_null("FSMController")
+	if controller == null:
+		_fail("falta FSMController")
+		return
+
+	# Coordinate-based duration and invalid-speed fallback.
+	var port_b: Dictionary = controller._find_destination_by_id("port_b")
+	var expected_distance := Vector2(300.0, 200.0).distance_to(Vector2(600.0, 600.0))
+	var expected_duration := expected_distance / float(data["ship"]["speed"])
+	if not is_equal_approx(controller._calculate_travel_duration(port_b), expected_duration):
+		_fail("la duración por coordenadas no coincide con distancia / velocidad")
+		return
+	var original_speed: Variant = controller._game_data["ship"]["speed"]
+	controller._game_data["ship"]["speed"] = 0.0
+	if not is_equal_approx(controller._calculate_travel_duration(port_b), float(port_b["travel_seconds"])):
+		_fail("speed <= 0 no usó travel_seconds como respaldo")
+		return
+	controller._game_data["ship"]["speed"] = original_speed
+	print("[S4A-TEST] Duración por coordenadas y respaldo de velocidad inválida: OK")
+
+	controller.request_state(controller.State.PORT_IDLE, {"test": true})
+	var starting_balance: int = controller.dobloons_onboard
+	controller.destination_option.select(0)
+	controller._on_destination_confirmed()
+	if controller.current_state != controller.State.PORT_IDLE or controller.dobloons_onboard != starting_balance:
+		_fail("la ruta de distancia cero no se rechazó antes de cobrar")
+		return
+	print("[S4A-TEST] Distancia cero rechazada sin descontar coste: OK")
+
+	# Start a valid trip to port_b.
+	controller.destination_option.select(1)
+	controller._on_destination_confirmed()
+	if controller.current_state != controller.State.PORT_TRAVEL:
+		_fail("no se pudo iniciar el viaje a port_b")
+		return
+	if not is_equal_approx(controller.simulated_travel_seconds, expected_duration):
+		_fail("el controlador no aplicó la duración calculada")
+		return
+	if controller.last_consumed_tick != 0:
+		_fail("last_consumed_tick no empezó en cero")
+		return
+	controller.event_triggered_this_trip = true
+
+	# Crossing the five-second boundary charges once; pausing does not progress.
+	controller.travel_elapsed = 4.9
+	controller.last_consumed_tick = 0
+	controller._process(0.1)
+	if controller.last_consumed_tick != 1:
+		_fail("el primer intervalo de consumo no se registró")
+		return
+	var balance_after_first_tick: int = controller.dobloons_onboard
+	controller.request_state(controller.State.PAUSED_AT_SEA)
+	controller._process(20.0)
+	if controller.travel_elapsed < 4.99 or controller.dobloons_onboard != balance_after_first_tick:
+		_fail("el progreso o consumo avanzó durante la pausa")
+		return
+	controller.request_state(controller.State.PORT_TRAVEL)
+	controller._process(0.1)
+	if controller.dobloons_onboard != balance_after_first_tick:
+		_fail("se cobró dos veces al reanudar")
+		return
+	print("[S4A-TEST] Pausa/reanudación entre ticks sin doble cobro: OK")
+
+	# EVENT must freeze both travel progress and consumption.
+	controller.request_state(controller.State.EVENT, {"test": true})
+	var elapsed_at_event: float = controller.travel_elapsed
+	var balance_at_event: int = controller.dobloons_onboard
+	controller._process(10.0)
+	if controller.travel_elapsed != elapsed_at_event or controller.dobloons_onboard != balance_at_event:
+		_fail("el progreso o consumo avanzó durante EVENT")
+		return
+	controller.resolve_event(controller.State.PORT_TRAVEL, {"test": true})
+	controller._process(5.0)
+	if controller.last_consumed_tick < 2:
+		_fail("el consumo no continuó después de resolver EVENT")
+		return
+	print("[S4A-TEST] EVENT congela progreso y consumo: OK")
+
+	# Complete the trip and ensure the origin advances to the reached port.
+	controller.event_triggered_this_trip = true
+	controller.travel_elapsed = controller.simulated_travel_seconds - 0.1
+	controller.last_consumed_tick = int(floor(controller.travel_elapsed / 5.0))
+	controller._process(0.2)
+	if controller.current_state != controller.State.PORT_IDLE:
+		_fail("el viaje no terminó en PORT_IDLE")
+		return
+	if controller.origin_id != "port_b" or not controller.current_destination.is_empty():
+		_fail("el origen no se actualizó o el destino activo no se limpió")
+		return
+	print("[S4A-TEST] Llegada actualiza origin_id y limpia destino: OK")
+
+	# A new trip resets the consumption tick counter.
+	controller.destination_option.select(0)
+	controller._on_destination_confirmed()
+	if controller.current_state != controller.State.PORT_TRAVEL or controller.last_consumed_tick != 0:
+		_fail("el segundo viaje no reinició last_consumed_tick")
+		return
+	controller.event_triggered_this_trip = true
+	controller.dobloons_onboard = 1
+	controller.travel_elapsed = 4.9
+	controller.last_consumed_tick = 0
+	controller._process(0.1)
+	if controller.current_state != controller.State.ADRIFT:
+		_fail("el agotamiento de doblones no llevó a ADRIFT")
+		return
+	controller._refresh_ui()
+	if controller.eta_label != null and controller.eta_label.text.contains("-"):
+		_fail("la ETA se mostró negativa")
+		return
+	print("[S4A-TEST] Segundo viaje, ADRIFT por falta de doblones y ETA no negativa: OK")
+	print("[S4A-TEST] TODAS LAS PRUEBAS DE SPRINT 4A COMPLETADAS")
+	quit(0)
