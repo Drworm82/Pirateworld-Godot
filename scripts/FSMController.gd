@@ -123,9 +123,16 @@ func resolve_event(next_state: State, data: Dictionary = {}) -> bool:
 
 
 func force_state_for_debug(to_state: State) -> void:
+	# Debug controls intentionally bypass normal transitions so every state can be tested.
+	if to_state == current_state:
+		return
 	if to_state == State.EVENT:
 		_event_data = _make_test_event()
-	request_state(to_state, {"debug": true, "event": _event_data})
+	var old_state := current_state
+	previous_state = old_state
+	current_state = to_state
+	state_changed.emit(old_state, current_state, {"debug": true, "event": _event_data})
+	_refresh_ui()
 
 
 func _connect_debug_button(node_path: NodePath, callback: Callable) -> void:
