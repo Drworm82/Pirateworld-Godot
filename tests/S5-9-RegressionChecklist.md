@@ -26,13 +26,13 @@ Criterio de aprobación: cada prueba termina con código de salida 0 y su result
 
 | ID | Criterio | Evidencia esperada |
 | --- | --- | --- |
-| S5-9-01 | Carga y compatibilidad de datos | Datos cargados; esquema anterior compatible; selector excluye el puerto de origen. |
-| S5-9-02 | Selección de destino y economía | Ruta válida inicia; saldo insuficiente y distancia cero se rechazan sin cobro indebido. |
-| S5-9-03 | Navegación y combustible | Pausa/reanudación conserva progreso; no hay doble cobro; saldo no baja de cero. |
-| S5-9-04 | Eventos | Efectos se aplican según esquema; eventos de combate presentan opciones; el viaje se congela durante el evento y se reanuda al resolverlo. |
-| S5-9-05 | Llegada y resumen | Puerto de origen se actualiza, destino se limpia y el resumen presenta duración, balance neto y daño al casco. |
-| S5-9-06 | Visibilidad de depuración | Panel DEBUG FSM visible al ejecutar desde el editor y oculto en build exportada. |
-| S5-9-07 | Exportación de Windows | El ejecutable exportado inicia y permite usar la navegación básica sin errores visibles. |
+| S5-9-01 | Carga y compatibilidad de datos | Datos cargados; esquema anterior compatible; selector excluye el puerto de origen. **PASS** — `GameDataSmokeTest.gd`, `GameDataEventsTest.gd` y `Sprint4ARegressionTest.gd` completados. |
+| S5-9-02 | Selección de destino y economía | Ruta válida inicia; saldo insuficiente y distancia cero se rechazan sin cobro indebido. **PASS** — regresión S4A confirmó rechazo por saldo insuficiente y distancia cero, y selección válida de ruta. |
+| S5-9-03 | Navegación y combustible | Pausa/reanudación conserva progreso; no hay doble cobro; saldo no baja de cero. **PASS** — `Sprint4ARegressionTest.gd` confirmó pausa/reanudación, consumo, y recuperación `ADRIFT` sin saldo negativo ni pérdida de progreso. |
+| S5-9-04 | Eventos | Efectos se aplican según esquema; eventos de combate presentan opciones; el viaje se congela durante el evento y se reanuda al resolverlo. **PASS** — `GameDataEventsTest.gd`, `EventDialogTest.gd` y `EventEffectsTest.gd`, todos con 0 fallos. |
+| S5-9-05 | Llegada y resumen | Puerto de origen se actualiza, destino se limpia y el resumen presenta duración, balance neto y daño al casco. **PASS** — `TripSummaryTest.gd` y `Sprint4ARegressionTest.gd`. |
+| S5-9-06 | Visibilidad de depuración | Panel DEBUG FSM visible al ejecutar desde el editor y oculto en build exportada. **PASS** — comprobación visual: oculto en `PirateWorld.exe`; visible al ejecutar con F5 desde Godot. `DebugPanelVisibilityTest.gd`: PASS. |
+| S5-9-07 | Exportación de Windows | El ejecutable exportado inicia y permite usar la navegación básica sin errores visibles. **PASS** — `PirateWorld.exe` se abrió directamente y mostró la interfaz de navegación con ruta, destino, ETA y controles. |
 
 ## Verificación manual de exportación
 
@@ -50,13 +50,13 @@ Nota: el texto de la barra de título, como `PirateWorld (DEBUG)`, no demuestra 
 
 Completar después de ejecutar las pruebas localmente:
 
-- Fecha / versión de Godot:
-- Rama y commit probado:
-- Pruebas automatizadas: PASS / FAIL (anotar la salida de cualquier fallo).
-- Build exportada ejecutada directamente: Sí / No.
-- `DEBUG FSM` en editor: Visible / No visible.
-- `DEBUG FSM` en ejecutable exportado: Visible / No visible.
-- Navegación básica en ejecutable: PASS / FAIL.
-- Observaciones:
+- Fecha / versión de Godot: 2026-10-25 / Godot 4.7.2.stable.official.ed1daf0bf.
+- Rama y commit probado: `feature-s5-9-regression-export-verification` / `1116b09b5e1940bb14c3ff416312a15b8a0c5253`.
+- Pruebas automatizadas: **PASS** — `GameDataEventsTest.gd`, `EventDialogTest.gd`, `EventEffectsTest.gd`, `TripSummaryTest.gd`, `DebugPanelVisibilityTest.gd`, `GameDataSmokeTest.gd` y `Sprint4ARegressionTest.gd`. Las seis pruebas del bloque final terminaron con OK; las pruebas con PASS explícito reportaron 0 fallos.
+- Build exportada ejecutada directamente: Sí — `PirateWorld.exe`.
+- `DEBUG FSM` en editor: Visible — ejecución con F5.
+- `DEBUG FSM` en ejecutable exportado: No visible — comprobación visual del ejecutable iniciado directamente.
+- Navegación básica en ejecutable: PASS — ventana e interfaz de navegación visibles.
+- Observaciones: Los warnings de escenarios negativos en las pruebas de eventos y regresión fueron intencionales y las pruebas finalizaron correctamente. El título de ventana `(DEBUG)` no se usó como criterio; se comprobó la visibilidad del panel.
 
 No marcar S5-9 como completado mientras falte la ejecución local de las pruebas o la verificación real del ejecutable exportado.
