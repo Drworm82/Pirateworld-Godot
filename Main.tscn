@@ -15,6 +15,9 @@ risk_label = NodePath("../UI/TopBar/TopVBox/ShipStats/RiskLabel")
 destination_dialog = NodePath("../UI/DestinationDialog")
 event_dialog = NodePath("../UI/EventDialog")
 debug_panel = NodePath("../UI/DebugPanel")
+force_event_button = NodePath("../UI/DebugPanel/DebugVBox/BtnForceEvent")
+force_adrift_button = NodePath("../UI/DebugPanel/DebugVBox/BtnForceAdrift")
+force_sunk_button = NodePath("../UI/DebugPanel/DebugVBox/BtnForceSunk")
 
 [node name="World" type="Node2D" parent="."]
 
