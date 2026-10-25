@@ -153,9 +153,16 @@ func _process(delta: float) -> void:
 	if not event_triggered_this_trip and travel_elapsed >= simulated_travel_seconds * 0.5:
 		event_triggered_this_trip = true
 		_event_data = _make_test_event()
-		_log("AUTO_TRIGGER", "Se alcanzó el 50% del viaje; evento activado", {"event": _event_data, "elapsed": travel_elapsed})
-		request_state(State.EVENT, _event_data)
-		_show_event_dialog()
+		_log("AUTO_TRIGGER", "Se alcanzó el 50% del viaje; evento activado", {"event": _event_data, "elapsed": snappedf(travel_elapsed, 0.1)})
+		if request_state(State.EVENT, _event_data):
+			_show_event_dialog()
+		return
+	if travel_elapsed >= simulated_travel_seconds:
+		var completed_elapsed := snappedf(travel_elapsed, 0.1)
+		travel_elapsed = 0.0
+		event_triggered_this_trip = false
+		_log("TRAVEL_COMPLETED", "Viaje completado; llegada a puerto", {"elapsed_seconds": completed_elapsed, "destination": "DESTINATION_MOCK"})
+		request_state(State.PORT_IDLE, {"result": "DESTINATION_REACHED", "destination": "DESTINATION_MOCK"})
 
 
 func can_transition(to_state: State) -> bool:
