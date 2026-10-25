@@ -5,6 +5,12 @@ signal state_changed(old_state: State, new_state: State)
 
 enum State { IDLE, RUN }
 
+const ACTION_KEYS := {
+	"move_left": [KEY_A, KEY_LEFT],
+	"move_right": [KEY_D, KEY_RIGHT],
+	"move_up": [KEY_W, KEY_UP],
+	"move_down": [KEY_S, KEY_DOWN]
+}
 const ACTIONS := ["move_left", "move_right", "move_up", "move_down"]
 
 @export var speed: float = 120.0
@@ -17,6 +23,7 @@ var current_state: State = State.IDLE
 
 
 func _ready() -> void:
+	_ensure_input_actions()
 	for action in ACTIONS:
 		if not InputMap.has_action(action):
 			push_error("Player: falta la acción '%s' en InputMap" % action)
@@ -71,3 +78,19 @@ func _create_placeholder_texture() -> void:
 	image.set_pixel(10, 5, highlight)
 	image.set_pixel(11, 5, highlight)
 	sprite.texture = ImageTexture.create_from_image(image)
+
+
+func _ensure_input_actions() -> void:
+	for action in ACTIONS:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for keycode in ACTION_KEYS[action]:
+			var already_bound := false
+			for existing_event in InputMap.action_get_events(action):
+				if existing_event is InputEventKey and existing_event.physical_keycode == keycode:
+					already_bound = true
+					break
+			if not already_bound:
+				var key_event := InputEventKey.new()
+				key_event.physical_keycode = keycode
+				InputMap.action_add_event(action, key_event)
