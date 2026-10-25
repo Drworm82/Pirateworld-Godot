@@ -201,6 +201,32 @@ func _selected_destination() -> Dictionary:
 	return {}
 
 
+## Called by MacroMap when a port marker is clicked.
+func select_destination_from_map(destination_id: String) -> bool:
+	if current_state != State.PORT_IDLE:
+		_log("MAP_SELECTION_IGNORED", "El mapa solo permite elegir destinos estando en puerto", {
+			"destination_id": destination_id,
+			"state": _state_name(current_state)
+		})
+		return false
+	if destination_id == origin_id:
+		_log("MAP_ORIGIN_CLICKED", "El puerto actual no puede elegirse como destino", {"origin_id": origin_id}, false, true)
+		return false
+	if destination_option == null:
+		_log("MAP_SELECTION_FAILED", "No se encontró el selector de destinos", {}, true)
+		return false
+	for index in range(destination_option.item_count):
+		if str(destination_option.get_item_metadata(index)) == destination_id:
+			destination_option.select(index)
+			_log("MAP_DESTINATION_SELECTED", "Destino seleccionado directamente en el mapa", {
+				"destination_id": destination_id,
+				"name": _find_destination_by_id(destination_id).get("name", destination_id)
+			})
+			return true
+	_log("MAP_SELECTION_FAILED", "El puerto no está disponible como destino", {"destination_id": destination_id}, false, true)
+	return false
+
+
 func _process(delta: float) -> void:
 	if current_state != State.PORT_TRAVEL:
 		return
