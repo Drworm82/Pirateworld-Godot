@@ -145,8 +145,11 @@ text = "Forzar SUNK"
 
 [node name="DestinationDialog" type="ConfirmationDialog" parent="UI"]
 title = "Seleccionar destino"
-dialog_text = "Destino de prueba: Isla Inicial"
+dialog_text = "Elige una ruta. El costo se descuenta al zarpar."
 ok_button_text = "Zarpar"
+
+[node name="DestinationOption" type="OptionButton" parent="UI/DestinationDialog"]
+layout_mode = 2
 
 [node name="EventDialog" type="ConfirmationDialog" parent="UI"]
 title = "Evento de altamar"
