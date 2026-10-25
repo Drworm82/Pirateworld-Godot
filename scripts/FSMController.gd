@@ -292,6 +292,15 @@ func _process(delta: float) -> void:
 			return
 		_log("EVENT_ROLL_EMPTY", "No se activó ningún evento en este viaje", {"elapsed": snappedf(travel_elapsed, 0.1)})
 	if travel_elapsed >= simulated_travel_seconds:
+		# Charge the final partial five-second interval so actual trip consumption
+		# matches ceil(duration / 5), including routes that end between ticks.
+		var required_ticks := _estimate_travel_cost(simulated_travel_seconds)
+		if last_consumed_tick < required_ticks:
+			var final_burn := required_ticks - last_consumed_tick
+			last_consumed_tick = required_ticks
+			dobloons_onboard = maxi(0, dobloons_onboard - final_burn)
+			_log("FUEL_BURN", "Se consumió el intervalo final de navegación", {"burned": final_burn, "remaining": dobloons_onboard, "consumed_tick": last_consumed_tick})
+			_refresh_ui()
 		var completed_elapsed := snappedf(travel_elapsed, 0.1)
 		var completed_destination := current_destination.duplicate(true)
 		if not str(completed_destination.get("id", "")).is_empty():
