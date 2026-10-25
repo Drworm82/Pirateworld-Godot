@@ -164,6 +164,11 @@ static func _validate(data: Dictionary) -> bool:
 	if not _validate_list(data.events, EVENT_KEYS, "events"):
 		return false
 	for event_data in data.events:
+		var event_schema_error: String = EventSchema.validate_event(event_data)
+		if not event_schema_error.is_empty():
+			push_error("GameData: %s" % event_schema_error)
+			return false
+	for event_data in data.events:
 		for key in ["type", "title", "description"]:
 			if not _is_nonempty_string(event_data.get(key)):
 				push_error("GameData: cada evento necesita '%s' no vacío" % key)
