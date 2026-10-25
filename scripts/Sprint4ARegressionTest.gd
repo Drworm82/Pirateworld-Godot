@@ -68,16 +68,22 @@ func _run_test() -> void:
 	var port_a: Dictionary = controller._find_destination_by_id("port_a")
 	var port_b_x: float = float(port_b["x"])
 	var port_b_y: float = float(port_b["y"])
-	# Create a zero-distance fixture by temporarily placing port_b at the origin.
-	port_b["x"] = float(port_a["x"])
-	port_b["y"] = float(port_a["y"])
+	# Mutate the catalog entry itself so the selected destination sees the test coordinates.
+	for index in range(controller.destination_catalog.size()):
+		if str(controller.destination_catalog[index].get("id", "")) == "port_b":
+			controller.destination_catalog[index]["x"] = float(port_a["x"])
+			controller.destination_catalog[index]["y"] = float(port_a["y"])
+			break
 	controller.destination_option.select(0)
 	controller._on_destination_confirmed()
 	if controller.current_state != controller.State.PORT_IDLE or controller.dobloons_onboard != starting_balance:
 		_fail("la ruta de distancia cero no se rechazó antes de cobrar")
 		return
-	port_b["x"] = port_b_x
-	port_b["y"] = port_b_y
+	for index in range(controller.destination_catalog.size()):
+		if str(controller.destination_catalog[index].get("id", "")) == "port_b":
+			controller.destination_catalog[index]["x"] = port_b_x
+			controller.destination_catalog[index]["y"] = port_b_y
+			break
 	print("[S4A-TEST] Distancia cero rechazada sin descontar coste: OK")
 
 	# Start a valid trip to port_b using the sole destination option.
