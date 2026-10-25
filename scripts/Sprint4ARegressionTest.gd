@@ -52,7 +52,16 @@ func _run_test() -> void:
 		_fail("speed <= 0 no usó travel_seconds como respaldo")
 		return
 	controller._game_data["ship"]["speed"] = original_speed
-	print("[S4A-TEST] Duración por coordenadas y respaldo de velocidad inválida: OK")
+	var original_x: Variant = port_b["x"]
+	var original_y: Variant = port_b["y"]
+	port_b.erase("x")
+	port_b.erase("y")
+	if not is_equal_approx(controller._calculate_travel_duration(port_b), float(port_b["travel_seconds"])):
+		_fail("coordenadas ausentes no usaron travel_seconds como respaldo")
+		return
+	port_b["x"] = original_x
+	port_b["y"] = original_y
+	print("[S4A-TEST] Duración por coordenadas y respaldos por velocidad/coordenadas: OK")
 
 	controller.request_state(controller.State.PORT_IDLE, {"test": true})
 	var starting_balance: int = controller.dobloons_onboard
@@ -76,6 +85,11 @@ func _run_test() -> void:
 		_fail("last_consumed_tick no empezó en cero")
 		return
 	controller.event_triggered_this_trip = true
+	controller._process(1.0)
+	var eta_after_one_second := int(ceil(controller.simulated_travel_seconds - controller.travel_elapsed))
+	if eta_after_one_second >= int(ceil(controller.simulated_travel_seconds)):
+		_fail("la ETA no disminuyó tras un segundo de navegación")
+		return
 
 	# Crossing the five-second boundary charges once; pausing does not progress.
 	controller.travel_elapsed = 4.9
