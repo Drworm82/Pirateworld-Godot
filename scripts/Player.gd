@@ -14,7 +14,7 @@ const ACTION_KEYS := {
 const ACTIONS := ["move_left", "move_right", "move_up", "move_down"]
 
 @export var speed: float = 120.0
-@export var map_limits: Rect2i = Rect2i(0, 0, 1280, 720)
+@export var map_limits: Rect2i = Rect2i()
 
 @onready var camera: Camera2D = $Camera2D
 @onready var sprite: Sprite2D = $Sprite2D
