@@ -139,14 +139,15 @@ text = "Forzar SUNK"
 
 [node name="DestinationDialog" type="ConfirmationDialog" parent="UI"]
 title = "Seleccionar destino"
-size = Vector2i(420, 150)
+size = Vector2i(500, 160)
 ok_button_text = "Zarpar"
 
 [node name="DestinationHelp" type="Label" parent="UI/DestinationDialog"]
-custom_minimum_size = Vector2(360, 24)
+custom_minimum_size = Vector2(440, 36)
 size_flags_vertical = 0
 layout_mode = 2
-text = "Elige una ruta. El costo se descuenta al zarpar."
+autowrap_mode = 2
+text = "Duración y costo estimados; los doblones se consumen durante el viaje."
 
 [node name="DestinationOption" type="OptionButton" parent="UI/DestinationDialog"]
 custom_minimum_size = Vector2(360, 36)
