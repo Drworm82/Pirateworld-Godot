@@ -19,6 +19,7 @@ enum State {
 }
 
 @onready var world: Node2D = get_node_or_null("../World") as Node2D
+@onready var sea_label: Label = get_node_or_null("../World/SeaLabel") as Label
 @onready var cta_button: Button = get_node_or_null("../UI/BottomNav/BottomHBox/CenterCTA") as Button
 @onready var status_label: Label = get_node_or_null("../UI/TopBar/TopVBox/StatusLabel") as Label
 @onready var hull_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/HullLabel") as Label
@@ -87,6 +88,8 @@ func _ready() -> void:
 	if destination_dialog:
 		if not destination_dialog.confirmed.is_connected(_on_destination_confirmed):
 			destination_dialog.confirmed.connect(_on_destination_confirmed)
+		if not destination_dialog.canceled.is_connected(_on_destination_dialog_canceled):
+			destination_dialog.canceled.connect(_on_destination_dialog_canceled)
 		_log("SIGNAL_CONNECTED", "DestinationDialog.confirmed conectado")
 	else:
 		_log("MISSING_NODE", "DestinationDialog no encontrado", {}, true)
@@ -324,6 +327,8 @@ func _on_cta_pressed() -> void:
 			request_state(State.PORT_IDLE, {"setup": "LOCAL_GPS_MOCK"})
 		State.PORT_IDLE:
 			if destination_dialog:
+				if sea_label:
+					sea_label.hide()
 				destination_dialog.popup_centered()
 				_log("DIALOG_SHOWN", "DestinationDialog abierto", {"visible": destination_dialog.visible, "title": destination_dialog.title})
 			else:
@@ -356,6 +361,8 @@ func _on_cta_pressed() -> void:
 
 
 func _on_destination_confirmed() -> void:
+	if sea_label:
+		sea_label.show()
 	var destination := _selected_destination()
 	if destination.is_empty():
 		_log("DESTINATION_REJECTED", "No hay un destino válido seleccionado", {"selected_id": _selected_destination_id()}, true)
@@ -381,6 +388,12 @@ func _on_destination_confirmed() -> void:
 		"remaining_doubloons": dobloons_onboard
 	})
 	request_state(State.PORT_TRAVEL, {"destination": current_destination.get("id", ""), "cost": cost})
+
+
+func _on_destination_dialog_canceled() -> void:
+	if sea_label:
+		sea_label.show()
+	_log("DIALOG_CANCELED", "Selección de destino cancelada")
 
 
 func _on_event_acknowledged() -> void:
