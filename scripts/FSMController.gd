@@ -266,6 +266,8 @@ func _process(delta: float) -> void:
 		current_destination = {}
 		last_consumed_tick = 0
 		current_risk_level = str(_game_data.get("ship", {}).get("risk_level", "low"))
+		# The old destination is now the origin; refresh choices so it cannot remain selected.
+		_populate_destination_options()
 		_log("TRAVEL_COMPLETED", "Viaje completado; llegada a puerto", {
 			"elapsed_seconds": completed_elapsed,
 			"destination_id": completed_destination.get("id", ""),
