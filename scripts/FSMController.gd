@@ -30,6 +30,7 @@ enum State {
 @onready var destination_option: OptionButton = get_node_or_null("../UI/DestinationDialog/DestinationOption") as OptionButton
 @onready var destination_help: Label = get_node_or_null("../UI/DestinationDialog/DestinationHelp") as Label
 @onready var event_dialog: ConfirmationDialog = get_node_or_null("../UI/EventDialog") as ConfirmationDialog
+@onready var event_choice_option: OptionButton = get_node_or_null("../UI/EventDialog/EventChoiceOption") as OptionButton
 @onready var debug_panel: Control = get_node_or_null("../UI/DebugPanel") as Control
 @onready var force_event_button: Button = get_node_or_null("../UI/DebugPanel/DebugVBox/BtnForceEvent") as Button
 @onready var force_adrift_button: Button = get_node_or_null("../UI/DebugPanel/DebugVBox/BtnForceAdrift") as Button
@@ -291,7 +292,10 @@ func _process(delta: float) -> void:
 			current_risk_level = str(_event_data.get("risk_level", current_risk_level))
 			_log("AUTO_TRIGGER", "Evento de catálogo activado al 50% del viaje", {"event": _event_data, "elapsed": snappedf(travel_elapsed, 0.1)})
 			if request_state(State.EVENT, _event_data):
-				_show_event_dialog()
+				if bool(_event_data.get("auto_resolve", false)):
+					resolve_event(State.PORT_TRAVEL, {"result": "EVENT_AUTO_RESOLVED", "event_id": _event_data.get("id", "")})
+				else:
+					_show_event_dialog()
 			return
 		_log("EVENT_ROLL_EMPTY", "No se activó ningún evento en este viaje", {"elapsed": snappedf(travel_elapsed, 0.1)})
 	if travel_elapsed >= simulated_travel_seconds:
@@ -434,8 +438,17 @@ func _show_event_dialog() -> void:
 	event_dialog.title = str(_event_data.get("title", "Evento de altamar"))
 	event_dialog.dialog_text = str(_event_data.get("description", "Evento de prueba."))
 	event_dialog.ok_button_text = "Continuar"
+	if event_choice_option:
+		event_choice_option.clear()
+		var choices: Array = _event_data.get("choices", [])
+		event_choice_option.visible = not choices.is_empty()
+		for choice in choices:
+			event_choice_option.add_item(str(choice.get("label", choice.get("id", "Opción"))))
+			event_choice_option.set_item_metadata(event_choice_option.item_count - 1, str(choice.get("id", "")))
+		if event_choice_option.item_count > 0:
+			event_choice_option.select(0)
 	event_dialog.popup_centered()
-	_log("DIALOG_SHOWN", "EventDialog abierto", {"title": event_dialog.title, "visible": event_dialog.visible, "text": event_dialog.dialog_text})
+	_log("DIALOG_SHOWN", "EventDialog abierto", {"title": event_dialog.title, "visible": event_dialog.visible, "text": event_dialog.dialog_text, "choice_count": _event_data.get("choices", []).size() if _event_data.get("choices", []) is Array else 0})
 
 
 func _on_cta_pressed() -> void:
@@ -576,8 +589,14 @@ func _on_destination_dialog_canceled() -> void:
 
 
 func _on_event_acknowledged() -> void:
-	_log("DIALOG_CONFIRMED", "EventDialog confirmado con Continuar", {"event_id": _event_data.get("id", "")})
-	var resolved := resolve_event(State.PORT_TRAVEL, {"result": "EVENT_ACKNOWLEDGED", "event_id": _event_data.get("id", "")})
+	var resolution_data := {"result": "EVENT_ACKNOWLEDGED", "event_id": _event_data.get("id", "")}
+	if _event_data.has("choices"):
+		if event_choice_option == null or event_choice_option.selected < 0:
+			_log("EVENT_RESOLVE_REJECTED", "No hay una opción seleccionada", {"event_id": _event_data.get("id", "")}, false, true)
+			return
+		resolution_data["choice_id"] = str(event_choice_option.get_item_metadata(event_choice_option.selected))
+	_log("DIALOG_CONFIRMED", "EventDialog confirmado con Continuar", {"event_id": _event_data.get("id", ""), "choice_id": resolution_data.get("choice_id", "")})
+	var resolved := resolve_event(State.PORT_TRAVEL, resolution_data)
 	if resolved and event_dialog:
 		event_dialog.hide()
 
