@@ -95,9 +95,24 @@ static func _validate(data: Dictionary) -> bool:
 	if typeof(ship.risk_level) != TYPE_STRING or ship.risk_level not in VALID_RISKS:
 		push_error("GameData: ship.risk_level debe ser low, medium o high")
 		return false
+	if ship.has("speed") and typeof(ship.speed) != TYPE_INT and typeof(ship.speed) != TYPE_FLOAT:
+		push_error("GameData: ship.speed debe ser numérico cuando está presente")
+		return false
 
 	if not _validate_list(data.destinations, DEST_KEYS, "destinations"):
 		return false
+	if data.has("origin_id"):
+		if not _is_nonempty_string(data.origin_id):
+			push_error("GameData: origin_id debe ser texto no vacío cuando está presente")
+			return false
+		var origin_found := false
+		for candidate in data.destinations:
+			if candidate.id == data.origin_id:
+				origin_found = true
+				break
+		if not origin_found:
+			push_error("GameData: origin_id no existe en destinations: %s" % data.origin_id)
+			return false
 	for destination in data.destinations:
 		if not _is_nonempty_string(destination.get("name")):
 			push_error("GameData: cada destino necesita name no vacío")
@@ -111,6 +126,10 @@ static func _validate(data: Dictionary) -> bool:
 		if float(destination.travel_seconds) <= 0 or float(destination.cost) < 0:
 			push_error("GameData: travel_seconds debe ser > 0 y cost >= 0")
 			return false
+		for coordinate in ["x", "y"]:
+			if destination.has(coordinate) and typeof(destination[coordinate]) != TYPE_INT and typeof(destination[coordinate]) != TYPE_FLOAT:
+				push_error("GameData: coordenada %s debe ser numérica cuando está presente" % coordinate)
+				return false
 
 	if data.destination_id != "":
 		var destination_found := false

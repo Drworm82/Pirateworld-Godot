@@ -1,6 +1,8 @@
 class_name FSMController
 extends Node
 
+const PLAYER_SCENE: PackedScene = preload("res://Player.tscn")
+
 ## Local prototype FSM. Economic effects are mock data only; the server will own them later.
 signal state_changed(old_state: State, new_state: State, data: Dictionary)
 signal destination_requested
@@ -16,6 +18,7 @@ enum State {
 	SUNK
 }
 
+@onready var world: Node2D = get_node_or_null("../World") as Node2D
 @onready var cta_button: Button = get_node_or_null("../UI/BottomNav/BottomHBox/CenterCTA") as Button
 @onready var status_label: Label = get_node_or_null("../UI/TopBar/TopVBox/StatusLabel") as Label
 @onready var hull_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/HullLabel") as Label
@@ -40,14 +43,19 @@ var dobloons_onboard: int = 20
 var hull_hp: int = 100
 var hull_max: int = 100
 var travel_elapsed: float = 0.0
+var last_consumed_tick: int = 0
+var origin_id: String = ""
+var _last_eta_second: int = -1
 var event_triggered_this_trip: bool = false
 var current_destination: Dictionary = {}
+var map_destination_selected: bool = false
 var destination_catalog: Array = []
 var event_catalog: Array = []
 var current_risk_level: String = "low"
 var _event_data: Dictionary = {}
 var _log_sequence: int = 0
 var _game_data: Dictionary = {}
+var _player: CharacterBody2D
 
 const CTA := {
 	State.FIRST_TIME_GPS: {"text": "⚓ CONFIGURAR GPS", "disabled": false},
@@ -72,6 +80,8 @@ const TRANSITIONS := {
 
 func _ready() -> void:
 	_load_game_data()
+	if not state_changed.is_connected(_on_fsm_state_changed):
+		state_changed.connect(_on_fsm_state_changed)
 	_log("BOOT", "FSM inicializando", {"scene": str(get_tree().current_scene.scene_file_path) if get_tree().current_scene else "unknown"})
 	_connect_button(cta_button, _on_cta_pressed, "CenterCTA")
 	_connect_button(force_event_button, _on_debug_event_pressed, "BtnForceEvent")
@@ -80,6 +90,8 @@ func _ready() -> void:
 	if destination_dialog:
 		if not destination_dialog.confirmed.is_connected(_on_destination_confirmed):
 			destination_dialog.confirmed.connect(_on_destination_confirmed)
+		if not destination_dialog.canceled.is_connected(_on_destination_dialog_canceled):
+			destination_dialog.canceled.connect(_on_destination_dialog_canceled)
 		_log("SIGNAL_CONNECTED", "DestinationDialog.confirmed conectado")
 	else:
 		_log("MISSING_NODE", "DestinationDialog no encontrado", {}, true)
@@ -94,6 +106,34 @@ func _ready() -> void:
 	_log("READY", "FSM lista", _snapshot())
 
 
+
+func _on_fsm_state_changed(_old_state: State, new_state: State, _data: Dictionary) -> void:
+	_sync_player_for_state(new_state)
+
+
+func _sync_player_for_state(state: State) -> void:
+	if state == State.PORT_IDLE:
+		if is_instance_valid(_player):
+			return
+		if world == null:
+			_log("PLAYER_SPAWN_FAILED", "No se encontró World para instanciar al jugador", {}, true)
+			return
+		var instance := PLAYER_SCENE.instantiate() as CharacterBody2D
+		if instance == null:
+			_log("PLAYER_SPAWN_FAILED", "Player.tscn no instancia un CharacterBody2D", {}, true)
+			return
+		instance.position = Vector2(640.0, 360.0)
+		world.add_child(instance)
+		_player = instance
+		_log("PLAYER_SPAWNED", "Jugador instanciado al entrar en PORT_IDLE", {"path": str(_player.get_path()), "position": {"x": 640, "y": 360}})
+		return
+
+	if is_instance_valid(_player):
+		_player.queue_free()
+		_player = null
+		_log("PLAYER_DESPAWNED", "Jugador retirado al salir de PORT_IDLE", {"state": _state_name(state)})
+
+
 func _load_game_data() -> void:
 	_game_data = GameData.load_state()
 	if _game_data.is_empty():
@@ -102,6 +142,7 @@ func _load_game_data() -> void:
 		hull_hp = 100
 		hull_max = 100
 		destination_catalog = [{"id": "port_a", "name": "Puerto A", "travel_seconds": simulated_travel_seconds, "cost": 0}]
+		origin_id = "port_a"
 		event_catalog = []
 		current_risk_level = "low"
 		return
@@ -112,6 +153,9 @@ func _load_game_data() -> void:
 	hull_max = int(ship.get("hull_max", 100))
 	current_risk_level = str(ship.get("risk_level", "low"))
 	destination_catalog = _game_data.get("destinations", []).duplicate(true)
+	origin_id = str(_game_data.get("origin_id", ""))
+	if origin_id.is_empty() and not destination_catalog.is_empty():
+		origin_id = str(destination_catalog[0].get("id", ""))
 	event_catalog = _game_data.get("events", []).duplicate(true)
 	_log("DATA_LOADED", "Datos de juego cargados desde JSON", {
 		"ship": {"hull_hp": hull_hp, "hull_max": hull_max, "doubloons": dobloons_onboard, "risk_level": current_risk_level},
@@ -125,16 +169,24 @@ func _populate_destination_options() -> void:
 		_log("MISSING_NODE", "DestinationOption no encontrado; no se puede mostrar el selector", {}, true)
 		return
 	destination_option.clear()
+	map_destination_selected = false
 	for destination in destination_catalog:
+		var destination_id := str(destination.get("id", ""))
+		if destination_id == origin_id:
+			continue
 		destination_option.add_item("%s · %ds · %d 🪙" % [
-			str(destination.get("name", destination.get("id", "Destino"))),
+			str(destination.get("name", destination_id if not destination_id.is_empty() else "Destino")),
 			int(destination.get("travel_seconds", simulated_travel_seconds)),
 			int(destination.get("cost", 0))
 		])
-		destination_option.set_item_metadata(destination_option.item_count - 1, str(destination.get("id", "")))
+		destination_option.set_item_metadata(destination_option.item_count - 1, destination_id)
 	if destination_option.item_count > 0:
 		destination_option.select(0)
-		_log("DESTINATIONS_LOADED", "Selector de destinos poblado", {"count": destination_option.item_count, "selected_id": _selected_destination_id()})
+		_log("DESTINATIONS_LOADED", "Selector de destinos poblado sin el puerto de origen", {"count": destination_option.item_count, "selected_id": _selected_destination_id(), "origin_id": origin_id})
+	else:
+		_log("DESTINATIONS_EMPTY", "No hay destinos distintos del puerto de origen", {"origin_id": origin_id}, false, true)
+		if destination_dialog:
+			destination_dialog.dialog_text = "No hay otros puertos disponibles."
 
 
 func _selected_destination_id() -> String:
@@ -151,20 +203,51 @@ func _selected_destination() -> Dictionary:
 	return {}
 
 
+## Called by MacroMap when a port marker is clicked.
+func select_destination_from_map(destination_id: String) -> bool:
+	if current_state != State.PORT_IDLE:
+		_log("MAP_SELECTION_IGNORED", "El mapa solo permite elegir destinos estando en puerto", {
+			"destination_id": destination_id,
+			"state": _state_name(current_state)
+		})
+		return false
+	if destination_id == origin_id:
+		_log("MAP_ORIGIN_CLICKED", "El puerto actual no puede elegirse como destino", {"origin_id": origin_id}, false, true)
+		return false
+	if destination_option == null:
+		_log("MAP_SELECTION_FAILED", "No se encontró el selector de destinos", {}, true)
+		return false
+	for index in range(destination_option.item_count):
+		if str(destination_option.get_item_metadata(index)) == destination_id:
+			destination_option.select(index)
+			map_destination_selected = true
+			_log("MAP_DESTINATION_SELECTED", "Destino seleccionado directamente en el mapa", {
+				"destination_id": destination_id,
+				"name": _find_destination_by_id(destination_id).get("name", destination_id)
+			})
+			_refresh_ui()
+			return true
+	_log("MAP_SELECTION_FAILED", "El puerto no está disponible como destino", {"destination_id": destination_id}, false, true)
+	return false
+
+
 func _process(delta: float) -> void:
 	if current_state != State.PORT_TRAVEL:
 		return
-	var previous_elapsed := travel_elapsed
 	travel_elapsed += delta
-	var expected_burn := int(floor(travel_elapsed / 5.0))
-	var actual_burn := int(floor(previous_elapsed / 5.0))
-	if expected_burn > actual_burn:
-		var burn_amount := expected_burn - actual_burn
+	var eta_second := int(ceil(maxf(0.0, simulated_travel_seconds - travel_elapsed)))
+	if eta_second != _last_eta_second:
+		_last_eta_second = eta_second
+		_refresh_ui()
+	var expected_burn_tick := int(floor(travel_elapsed / 5.0))
+	if expected_burn_tick > last_consumed_tick:
+		var burn_amount := expected_burn_tick - last_consumed_tick
+		last_consumed_tick = expected_burn_tick
 		dobloons_onboard = maxi(0, dobloons_onboard - burn_amount)
-		_log("FUEL_BURN", "Se consumieron doblones durante el viaje", {"burned": burn_amount, "remaining": dobloons_onboard, "elapsed": snappedf(travel_elapsed, 0.1)})
+		_log("FUEL_BURN", "Se consumieron doblones durante el viaje", {"burned": burn_amount, "remaining": dobloons_onboard, "elapsed": snappedf(travel_elapsed, 0.1), "consumed_tick": last_consumed_tick})
 		_refresh_ui()
 	if dobloons_onboard <= 0:
-		_log("AUTO_TRIGGER", "Combustible agotado; se fuerza ADRIFT", {"reason": "FUEL_EMPTY"}, true)
+		_log("AUTO_TRIGGER", "Combustible agotado; se fuerza ADRIFT", {"reason": "FUEL_EMPTY"}, false, true)
 		request_state(State.ADRIFT, {"reason": "FUEL_EMPTY"})
 		return
 	if not event_triggered_this_trip and travel_elapsed >= simulated_travel_seconds * 0.5:
@@ -180,10 +263,15 @@ func _process(delta: float) -> void:
 	if travel_elapsed >= simulated_travel_seconds:
 		var completed_elapsed := snappedf(travel_elapsed, 0.1)
 		var completed_destination := current_destination.duplicate(true)
+		if not str(completed_destination.get("id", "")).is_empty():
+			origin_id = str(completed_destination.get("id", ""))
 		travel_elapsed = 0.0
 		event_triggered_this_trip = false
 		current_destination = {}
+		last_consumed_tick = 0
 		current_risk_level = str(_game_data.get("ship", {}).get("risk_level", "low"))
+		# The old destination is now the origin; refresh choices so it cannot remain selected.
+		_populate_destination_options()
 		_log("TRAVEL_COMPLETED", "Viaje completado; llegada a puerto", {
 			"elapsed_seconds": completed_elapsed,
 			"destination_id": completed_destination.get("id", ""),
@@ -284,7 +372,11 @@ func _on_cta_pressed() -> void:
 		State.FIRST_TIME_GPS:
 			request_state(State.PORT_IDLE, {"setup": "LOCAL_GPS_MOCK"})
 		State.PORT_IDLE:
-			if destination_dialog:
+			if map_destination_selected:
+				map_destination_selected = false
+				_log("MAP_DESTINATION_CONFIRMED", "Confirmando destino seleccionado desde el mapa", {"destination_id": _selected_destination_id()})
+				_on_destination_confirmed()
+			elif destination_dialog:
 				destination_dialog.popup_centered()
 				_log("DIALOG_SHOWN", "DestinationDialog abierto", {"visible": destination_dialog.visible, "title": destination_dialog.title})
 			else:
@@ -300,12 +392,14 @@ func _on_cta_pressed() -> void:
 		State.ADRIFT:
 			dobloons_onboard += emergency_doubloons
 			travel_elapsed = maxf(0.0, travel_elapsed - 5.0)
+			last_consumed_tick = mini(last_consumed_tick, int(floor(travel_elapsed / 5.0)))
 			_log("MOCK_RECOVERY", "Combustible de emergencia simulado; no se mostró anuncio real", {"added_doubloons": emergency_doubloons, "balance": dobloons_onboard})
 			request_state(State.PORT_TRAVEL, {"result": "MOCK_EMERGENCY_FUEL"})
 		State.SUNK:
 			hull_hp = mini(25, hull_max)
 			dobloons_onboard = emergency_doubloons
 			travel_elapsed = 0.0
+			_last_eta_second = -1
 			event_triggered_this_trip = false
 			current_destination = {}
 			current_risk_level = "low"
@@ -315,10 +409,46 @@ func _on_cta_pressed() -> void:
 	_log("CTA_HANDLED", "CTA procesado", _snapshot())
 
 
+func _find_destination_by_id(destination_id: String) -> Dictionary:
+	for destination in destination_catalog:
+		if str(destination.get("id", "")) == destination_id:
+			return destination
+	return {}
+
+
+func _macro_route_distance(destination: Dictionary) -> float:
+	var origin := _find_destination_by_id(origin_id)
+	if origin.is_empty():
+		return -1.0
+	for key in ["x", "y"]:
+		if not origin.has(key) or not destination.has(key):
+			return -1.0
+	var origin_position := Vector2(float(origin.get("x", 0.0)), float(origin.get("y", 0.0)))
+	var destination_position := Vector2(float(destination.get("x", 0.0)), float(destination.get("y", 0.0)))
+	return origin_position.distance_to(destination_position)
+
+
+func _calculate_travel_duration(destination: Dictionary) -> float:
+	var distance := _macro_route_distance(destination)
+	var speed_value: Variant = _game_data.get("ship", {}).get("speed", 0.0)
+	if distance >= 0.0 and float(speed_value) > 0.0:
+		if distance <= 0.0:
+			return 0.0
+		return maxf(0.001, snappedf(distance / float(speed_value), 0.001))
+	return float(destination.get("travel_seconds", simulated_travel_seconds))
+
+
 func _on_destination_confirmed() -> void:
 	var destination := _selected_destination()
+	map_destination_selected = false
 	if destination.is_empty():
 		_log("DESTINATION_REJECTED", "No hay un destino válido seleccionado", {"selected_id": _selected_destination_id()}, true)
+		return
+	var route_distance := _macro_route_distance(destination)
+	if route_distance == 0.0:
+		_log("DESTINATION_REJECTED", "El destino coincide con el puerto de origen", {"origin_id": origin_id, "destination_id": destination.get("id", "")}, false, true)
+		if status_label:
+			status_label.text = "Ya estás en ese puerto"
 		return
 	var cost := int(destination.get("cost", 0))
 	if dobloons_onboard < cost:
@@ -328,18 +458,26 @@ func _on_destination_confirmed() -> void:
 		return
 	dobloons_onboard -= cost
 	current_destination = destination.duplicate(true)
-	simulated_travel_seconds = float(destination.get("travel_seconds", simulated_travel_seconds))
+	simulated_travel_seconds = maxf(0.0, _calculate_travel_duration(destination))
 	travel_elapsed = 0.0
+	last_consumed_tick = 0
+	_last_eta_second = -1
 	event_triggered_this_trip = false
 	current_risk_level = str(_game_data.get("ship", {}).get("risk_level", "low"))
 	_log("DESTINATION_SELECTED", "Destino seleccionado desde JSON", {
 		"destination_id": current_destination.get("id", ""),
 		"name": current_destination.get("name", ""),
 		"travel_seconds": simulated_travel_seconds,
+		"origin_id": origin_id,
+		"route_distance": route_distance,
 		"cost": cost,
 		"remaining_doubloons": dobloons_onboard
 	})
 	request_state(State.PORT_TRAVEL, {"destination": current_destination.get("id", ""), "cost": cost})
+
+
+func _on_destination_dialog_canceled() -> void:
+	_log("DIALOG_CANCELED", "Selección de destino cancelada")
 
 
 func _on_event_acknowledged() -> void:
@@ -391,7 +529,7 @@ func _state_name(state: State) -> String:
 	return State.keys()[int(state)]
 
 
-func _log(event_type: String, message: String, details: Dictionary = {}, is_error: bool = false) -> void:
+func _log(event_type: String, message: String, details: Dictionary = {}, is_error: bool = false, is_warning: bool = false) -> void:
 	_log_sequence += 1
 	var entry := {
 		"seq": _log_sequence,
@@ -404,6 +542,8 @@ func _log(event_type: String, message: String, details: Dictionary = {}, is_erro
 	var line := "[PWLOG] " + JSON.stringify(entry)
 	if is_error:
 		push_error(line)
+	elif is_warning:
+		push_warning(line)
 	else:
 		print(line)
 
@@ -418,6 +558,8 @@ func _snapshot() -> Dictionary:
 		"travel_elapsed": snappedf(travel_elapsed, 0.1),
 		"travel_seconds": simulated_travel_seconds,
 		"destination_id": current_destination.get("id", ""),
+		"origin_id": origin_id,
+		"last_consumed_tick": last_consumed_tick,
 		"risk_level": current_risk_level,
 		"event_triggered_this_trip": event_triggered_this_trip,
 		"cta_text": cta_button.text if cta_button else "<missing>",
