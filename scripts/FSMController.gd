@@ -16,7 +16,6 @@ enum State {
 	SUNK
 }
 
-# Resolve scene nodes by their actual paths instead of exported Node properties.
 @onready var cta_button: Button = get_node_or_null("../UI/BottomNav/BottomHBox/CenterCTA") as Button
 @onready var status_label: Label = get_node_or_null("../UI/TopBar/TopVBox/StatusLabel") as Label
 @onready var hull_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/HullLabel") as Label
@@ -24,6 +23,7 @@ enum State {
 @onready var eta_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/EtaLabel") as Label
 @onready var risk_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/RiskLabel") as Label
 @onready var destination_dialog: ConfirmationDialog = get_node_or_null("../UI/DestinationDialog") as ConfirmationDialog
+@onready var destination_option: OptionButton = get_node_or_null("../UI/DestinationDialog/DestinationOption") as OptionButton
 @onready var event_dialog: ConfirmationDialog = get_node_or_null("../UI/EventDialog") as ConfirmationDialog
 @onready var debug_panel: Control = get_node_or_null("../UI/DebugPanel") as Control
 @onready var force_event_button: Button = get_node_or_null("../UI/DebugPanel/DebugVBox/BtnForceEvent") as Button
@@ -38,10 +38,16 @@ var current_state: State = State.FIRST_TIME_GPS
 var previous_state: State = State.FIRST_TIME_GPS
 var dobloons_onboard: int = 20
 var hull_hp: int = 100
+var hull_max: int = 100
 var travel_elapsed: float = 0.0
 var event_triggered_this_trip: bool = false
+var current_destination: Dictionary = {}
+var destination_catalog: Array = []
+var event_catalog: Array = []
+var current_risk_level: String = "low"
 var _event_data: Dictionary = {}
 var _log_sequence: int = 0
+var _game_data: Dictionary = {}
 
 const CTA := {
 	State.FIRST_TIME_GPS: {"text": "⚓ CONFIGURAR GPS", "disabled": false},
@@ -65,7 +71,7 @@ const TRANSITIONS := {
 
 
 func _ready() -> void:
-	dobloons_onboard = starting_doubloons
+	_load_game_data()
 	_log("BOOT", "FSM inicializando", {"scene": str(get_tree().current_scene.scene_file_path) if get_tree().current_scene else "unknown"})
 	_connect_button(cta_button, _on_cta_pressed, "CenterCTA")
 	_connect_button(force_event_button, _on_debug_event_pressed, "BtnForceEvent")
@@ -83,55 +89,66 @@ func _ready() -> void:
 		_log("SIGNAL_CONNECTED", "EventDialog.confirmed conectado")
 	else:
 		_log("MISSING_NODE", "EventDialog no encontrado", {}, true)
+	_populate_destination_options()
 	_refresh_ui()
 	_log("READY", "FSM lista", _snapshot())
 
 
-func _log(event_type: String, message: String, details: Dictionary = {}, is_error: bool = false) -> void:
-	_log_sequence += 1
-	var entry := {
-		"seq": _log_sequence,
-		"time_sec": snappedf(Time.get_ticks_msec() / 1000.0, 0.001),
-		"event": event_type,
-		"state": _state_name(current_state),
-		"message": message,
-		"details": details
-	}
-	var line := "[PWLOG] " + JSON.stringify(entry)
-	if is_error:
-		push_error(line)
-	else:
-		print(line)
-
-
-func _state_name(state: State) -> String:
-	return State.keys()[int(state)]
-
-
-func _snapshot() -> Dictionary:
-	return {
-		"state": _state_name(current_state),
-		"previous_state": _state_name(previous_state),
-		"hull_hp": hull_hp,
-		"doubloons": dobloons_onboard,
-		"travel_elapsed": snappedf(travel_elapsed, 0.1),
-		"travel_seconds": simulated_travel_seconds,
-		"event_triggered_this_trip": event_triggered_this_trip,
-		"cta_text": cta_button.text if cta_button else "<missing>",
-		"cta_disabled": cta_button.disabled if cta_button else true,
-		"status_text": status_label.text if status_label else "<missing>",
-		"event_dialog_visible": event_dialog.visible if event_dialog else false,
-		"destination_dialog_visible": destination_dialog.visible if destination_dialog else false
-	}
-
-
-func _connect_button(button: Button, callback: Callable, node_name: String) -> void:
-	if button == null:
-		_log("MISSING_NODE", "No se encontró el botón", {"node": node_name}, true)
+func _load_game_data() -> void:
+	_game_data = GameData.load_state()
+	if _game_data.is_empty():
+		_log("DATA_FALLBACK", "No se cargó game_state.json; se usan valores de respaldo", {}, true)
+		dobloons_onboard = starting_doubloons
+		hull_hp = 100
+		hull_max = 100
+		destination_catalog = [{"id": "port_a", "name": "Puerto A", "travel_seconds": simulated_travel_seconds, "cost": 0}]
+		event_catalog = []
+		current_risk_level = "low"
 		return
-	if not button.pressed.is_connected(callback):
-		button.pressed.connect(callback)
-	_log("SIGNAL_CONNECTED", "Señal pressed conectada", {"node": node_name, "path": str(button.get_path()), "callback": callback.get_method()})
+
+	var ship: Dictionary = _game_data.get("ship", {})
+	dobloons_onboard = int(ship.get("dobloons_onboard", starting_doubloons))
+	hull_hp = int(ship.get("hull_hp", 100))
+	hull_max = int(ship.get("hull_max", 100))
+	current_risk_level = str(ship.get("risk_level", "low"))
+	destination_catalog = _game_data.get("destinations", []).duplicate(true)
+	event_catalog = _game_data.get("events", []).duplicate(true)
+	_log("DATA_LOADED", "Datos de juego cargados desde JSON", {
+		"ship": {"hull_hp": hull_hp, "hull_max": hull_max, "doubloons": dobloons_onboard, "risk_level": current_risk_level},
+		"destinations": destination_catalog.size(),
+		"events": event_catalog.size()
+	})
+
+
+func _populate_destination_options() -> void:
+	if destination_option == null:
+		_log("MISSING_NODE", "DestinationOption no encontrado; no se puede mostrar el selector", {}, true)
+		return
+	destination_option.clear()
+	for destination in destination_catalog:
+		destination_option.add_item("%s · %ds · %d 🪙" % [
+			str(destination.get("name", destination.get("id", "Destino"))),
+			int(destination.get("travel_seconds", simulated_travel_seconds)),
+			int(destination.get("cost", 0))
+		])
+		destination_option.set_item_metadata(destination_option.item_count - 1, str(destination.get("id", "")))
+	if destination_option.item_count > 0:
+		destination_option.select(0)
+		_log("DESTINATIONS_LOADED", "Selector de destinos poblado", {"count": destination_option.item_count, "selected_id": _selected_destination_id()})
+
+
+func _selected_destination_id() -> String:
+	if destination_option == null or destination_option.selected < 0:
+		return ""
+	return str(destination_option.get_item_metadata(destination_option.selected))
+
+
+func _selected_destination() -> Dictionary:
+	var selected_id := _selected_destination_id()
+	for destination in destination_catalog:
+		if str(destination.get("id", "")) == selected_id:
+			return destination
+	return {}
 
 
 func _process(delta: float) -> void:
@@ -152,17 +169,37 @@ func _process(delta: float) -> void:
 		return
 	if not event_triggered_this_trip and travel_elapsed >= simulated_travel_seconds * 0.5:
 		event_triggered_this_trip = true
-		_event_data = _make_test_event()
-		_log("AUTO_TRIGGER", "Se alcanzó el 50% del viaje; evento activado", {"event": _event_data, "elapsed": snappedf(travel_elapsed, 0.1)})
-		if request_state(State.EVENT, _event_data):
-			_show_event_dialog()
-		return
+		_event_data = _roll_catalog_event()
+		if not _event_data.is_empty():
+			current_risk_level = str(_event_data.get("risk_level", current_risk_level))
+			_log("AUTO_TRIGGER", "Evento de catálogo activado al 50% del viaje", {"event": _event_data, "elapsed": snappedf(travel_elapsed, 0.1)})
+			if request_state(State.EVENT, _event_data):
+				_show_event_dialog()
+			return
+		_log("EVENT_ROLL_EMPTY", "No se activó ningún evento en este viaje", {"elapsed": snappedf(travel_elapsed, 0.1)})
 	if travel_elapsed >= simulated_travel_seconds:
 		var completed_elapsed := snappedf(travel_elapsed, 0.1)
+		var completed_destination := current_destination.duplicate(true)
 		travel_elapsed = 0.0
 		event_triggered_this_trip = false
-		_log("TRAVEL_COMPLETED", "Viaje completado; llegada a puerto", {"elapsed_seconds": completed_elapsed, "destination": "DESTINATION_MOCK"})
-		request_state(State.PORT_IDLE, {"result": "DESTINATION_REACHED", "destination": "DESTINATION_MOCK"})
+		current_destination = {}
+		current_risk_level = str(_game_data.get("ship", {}).get("risk_level", "low"))
+		_log("TRAVEL_COMPLETED", "Viaje completado; llegada a puerto", {
+			"elapsed_seconds": completed_elapsed,
+			"destination_id": completed_destination.get("id", ""),
+			"destination_name": completed_destination.get("name", "")
+		})
+		request_state(State.PORT_IDLE, {"result": "DESTINATION_REACHED", "destination": completed_destination.get("id", "")})
+
+
+func _roll_catalog_event() -> Dictionary:
+	var roll := randf()
+	var cumulative_chance := 0.0
+	for event_data in event_catalog:
+		cumulative_chance += clampf(float(event_data.get("trigger_chance", 0.0)), 0.0, 1.0)
+		if roll < cumulative_chance:
+			return event_data.duplicate(true)
+	return {}
 
 
 func can_transition(to_state: State) -> bool:
@@ -196,7 +233,9 @@ func force_state_for_debug(to_state: State) -> void:
 		_log("DEBUG_NOOP", "El estado ya era el solicitado; no hubo transición", {"target": _state_name(to_state)})
 		return
 	if to_state == State.EVENT:
-		_event_data = _make_test_event()
+		_event_data = _pick_debug_event()
+		if _event_data.is_empty():
+			_event_data = _make_test_event()
 	var old_state := current_state
 	previous_state = old_state
 	current_state = to_state
@@ -204,6 +243,12 @@ func force_state_for_debug(to_state: State) -> void:
 	_log("STATE_CHANGED", "Cambio de estado forzado por depuración", {"from": _state_name(old_state), "to": _state_name(current_state), "data": data})
 	state_changed.emit(old_state, current_state, data)
 	_refresh_ui()
+
+
+func _pick_debug_event() -> Dictionary:
+	if event_catalog.is_empty():
+		return {}
+	return event_catalog[0].duplicate(true)
 
 
 func _on_debug_event_pressed() -> void:
@@ -258,10 +303,12 @@ func _on_cta_pressed() -> void:
 			_log("MOCK_RECOVERY", "Combustible de emergencia simulado; no se mostró anuncio real", {"added_doubloons": emergency_doubloons, "balance": dobloons_onboard})
 			request_state(State.PORT_TRAVEL, {"result": "MOCK_EMERGENCY_FUEL"})
 		State.SUNK:
-			hull_hp = 25
+			hull_hp = mini(25, hull_max)
 			dobloons_onboard = emergency_doubloons
 			travel_elapsed = 0.0
 			event_triggered_this_trip = false
+			current_destination = {}
+			current_risk_level = "low"
 			_log("MOCK_RECOVERY", "Recuperación simulada del barco", {"hull_hp": hull_hp, "doubloons": dobloons_onboard})
 			request_state(State.PORT_IDLE, {"result": "MOCK_RECOVERY"})
 			recovery_requested.emit()
@@ -269,23 +316,44 @@ func _on_cta_pressed() -> void:
 
 
 func _on_destination_confirmed() -> void:
-	_log("DIALOG_CONFIRMED", "DestinationDialog confirmado", {"destination": "DESTINATION_MOCK"})
+	var destination := _selected_destination()
+	if destination.is_empty():
+		_log("DESTINATION_REJECTED", "No hay un destino válido seleccionado", {"selected_id": _selected_destination_id()}, true)
+		return
+	var cost := int(destination.get("cost", 0))
+	if dobloons_onboard < cost:
+		_log("DESTINATION_REJECTED", "No hay doblones suficientes para zarpar", {"destination_id": destination.id, "cost": cost, "balance": dobloons_onboard}, true)
+		if status_label:
+			status_label.text = "Doblones insuficientes para " + str(destination.get("name", "destino"))
+		return
+	dobloons_onboard -= cost
+	current_destination = destination.duplicate(true)
+	simulated_travel_seconds = float(destination.get("travel_seconds", simulated_travel_seconds))
 	travel_elapsed = 0.0
 	event_triggered_this_trip = false
-	request_state(State.PORT_TRAVEL, {"destination": "DESTINATION_MOCK"})
+	current_risk_level = str(_game_data.get("ship", {}).get("risk_level", "low"))
+	_log("DESTINATION_SELECTED", "Destino seleccionado desde JSON", {
+		"destination_id": current_destination.get("id", ""),
+		"name": current_destination.get("name", ""),
+		"travel_seconds": simulated_travel_seconds,
+		"cost": cost,
+		"remaining_doubloons": dobloons_onboard
+	})
+	request_state(State.PORT_TRAVEL, {"destination": current_destination.get("id", ""), "cost": cost})
 
 
 func _on_event_acknowledged() -> void:
-	_log("DIALOG_CONFIRMED", "EventDialog confirmado con Continuar")
-	resolve_event(State.PORT_TRAVEL, {"result": "TEST_EVENT_ACKNOWLEDGED"})
+	_log("DIALOG_CONFIRMED", "EventDialog confirmado con Continuar", {"event_id": _event_data.get("id", "")})
+	resolve_event(State.PORT_TRAVEL, {"result": "EVENT_ACKNOWLEDGED", "event_id": _event_data.get("id", "")})
 
 
 func _make_test_event() -> Dictionary:
 	return {
-		"id": "TEST_EVENT_50_PERCENT",
+		"id": "TEST_EVENT_FALLBACK",
+		"type": "storm",
 		"title": "⚠ Evento de altamar",
-		"description": "El Vigía informa de una situación inesperada. Este evento es una simulación local del Sprint 1.",
-		"risk_level": "MEDIO"
+		"description": "Evento de prueba de respaldo.",
+		"risk_level": "medium"
 	}
 
 
@@ -297,16 +365,50 @@ func _refresh_ui() -> void:
 	if status_label:
 		status_label.text = "Estado: " + _state_name(current_state)
 	if hull_label:
-		hull_label.text = "Casco %d/100" % hull_hp
+		hull_label.text = "Casco %d/%d" % [hull_hp, hull_max]
 	if doubloons_label:
 		doubloons_label.text = "🪙 %d" % dobloons_onboard
 	if eta_label:
 		if current_state == State.PORT_TRAVEL:
 			eta_label.text = "ETA %ds" % maxi(0, int(ceil(simulated_travel_seconds - travel_elapsed)))
 		elif current_state == State.PAUSED_AT_SEA:
-			eta_label.text = "Viaje pausado"
+			eta_label.text = "Viaje pausado · %ds" % maxi(0, int(ceil(simulated_travel_seconds - travel_elapsed)))
+		elif current_destination.size() > 0 and current_state in [State.EVENT, State.ADRIFT, State.SUNK]:
+			eta_label.text = "ETA %ds" % maxi(0, int(ceil(simulated_travel_seconds - travel_elapsed)))
 		else:
 			eta_label.text = "ETA —"
 	if risk_label:
-		risk_label.text = "Riesgo: " + ("ALTO" if current_state in [State.EVENT, State.ADRIFT, State.SUNK] else "BAJO")
+		var risk_display := current_risk_level.to_upper()
+		if current_state in [State.EVENT, State.ADRIFT, State.SUNK]:
+			risk_display = "ALTO" if current_state in [State.ADRIFT, State.SUNK] else str(_event_data.get("risk_level", current_risk_level)).to_upper()
+		risk_label.text = "Riesgo: " + risk_display
 	_log("UI_REFRESHED", "HUD actualizado", _snapshot())
+
+
+func _snapshot() -> Dictionary:
+	return {
+		"state": _state_name(current_state),
+		"previous_state": _state_name(previous_state),
+		"hull_hp": hull_hp,
+		"hull_max": hull_max,
+		"doubloons": dobloons_onboard,
+		"travel_elapsed": snappedf(travel_elapsed, 0.1),
+		"travel_seconds": simulated_travel_seconds,
+		"destination_id": current_destination.get("id", ""),
+		"risk_level": current_risk_level,
+		"event_triggered_this_trip": event_triggered_this_trip,
+		"cta_text": cta_button.text if cta_button else "<missing>",
+		"cta_disabled": cta_button.disabled if cta_button else true,
+		"status_text": status_label.text if status_label else "<missing>",
+		"event_dialog_visible": event_dialog.visible if event_dialog else false,
+		"destination_dialog_visible": destination_dialog.visible if destination_dialog else false
+	}
+
+
+func _connect_button(button: Button, callback: Callable, node_name: String) -> void:
+	if button == null:
+		_log("MISSING_NODE", "No se encontró el botón", {"node": node_name}, true)
+		return
+	if not button.pressed.is_connected(callback):
+		button.pressed.connect(callback)
+	_log("SIGNAL_CONNECTED", "Señal pressed conectada", {"node": node_name, "path": str(button.get_path()), "callback": callback.get_method()})
