@@ -32,7 +32,11 @@ func _run_test() -> void:
 	_expect(controller.resolve_event(controller.State.PORT_TRAVEL), "evento sin opciones se resuelve")
 	_expect(controller.hull_hp == 92, "daño de casco aplicado")
 	_expect(controller.dobloons_onboard == 23, "delta positivo de doblones aplicado")
-	_expect(not controller.resolve_event(controller.State.PORT_TRAVEL), "no se permite resolver dos veces")
+	# Re-enter EVENT with the applied flag set to exercise the duplicate-effects guard.
+	controller.request_state(controller.State.EVENT, {"test": "duplicate_guard"})
+	controller._event_effects_applied = true
+	_expect(not controller.resolve_event(controller.State.PORT_TRAVEL), "no se permite aplicar efectos dos veces")
+	controller.request_state(controller.State.PORT_TRAVEL, {"test": "continue_after_duplicate_guard"})
 
 	# When choices exist, selected-choice effects replace event-level defaults.
 	controller._event_data = {
