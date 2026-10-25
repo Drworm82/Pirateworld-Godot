@@ -25,6 +25,9 @@ enum State {
 @export var destination_dialog: ConfirmationDialog
 @export var event_dialog: ConfirmationDialog
 @export var debug_panel: Control
+@export var force_event_button: Button
+@export var force_adrift_button: Button
+@export var force_sunk_button: Button
 
 @export_range(5.0, 120.0, 1.0) var simulated_travel_seconds: float = 20.0
 @export_range(1, 100, 1) var starting_doubloons: int = 20
@@ -61,19 +64,24 @@ const TRANSITIONS := {
 
 func _ready() -> void:
 	dobloons_onboard = starting_doubloons
-	if cta_button == null:
-		push_error("FSMController: asigna cta_button en el Inspector.")
-	else:
-		if not cta_button.pressed.is_connected(_on_cta_pressed):
-			cta_button.pressed.connect(_on_cta_pressed)
+	_connect_button(cta_button, _on_cta_pressed, "cta_button")
+	_connect_button(force_event_button, _on_debug_event_pressed, "force_event_button")
+	_connect_button(force_adrift_button, _on_debug_adrift_pressed, "force_adrift_button")
+	_connect_button(force_sunk_button, _on_debug_sunk_pressed, "force_sunk_button")
 	if destination_dialog and not destination_dialog.confirmed.is_connected(_on_destination_confirmed):
 		destination_dialog.confirmed.connect(_on_destination_confirmed)
 	if event_dialog and not event_dialog.confirmed.is_connected(_on_event_acknowledged):
 		event_dialog.confirmed.connect(_on_event_acknowledged)
-	_connect_debug_button("../UI/DebugPanel/DebugVBox/BtnForceEvent", _on_debug_event_pressed)
-	_connect_debug_button("../UI/DebugPanel/DebugVBox/BtnForceAdrift", _on_debug_adrift_pressed)
-	_connect_debug_button("../UI/DebugPanel/DebugVBox/BtnForceSunk", _on_debug_sunk_pressed)
 	_refresh_ui()
+
+
+func _connect_button(button: Button, callback: Callable, property_name: String) -> void:
+	if button == null:
+		push_error("FSMController: no está asignado '%s' en el Inspector/escena." % property_name)
+		return
+	if not button.pressed.is_connected(callback):
+		button.pressed.connect(callback)
+	print("FSMController: conectado ", property_name, " -> ", button.get_path())
 
 
 func _process(delta: float) -> void:
@@ -92,11 +100,7 @@ func _process(delta: float) -> void:
 		event_triggered_this_trip = true
 		_event_data = _make_test_event()
 		request_state(State.EVENT, _event_data)
-		if event_dialog:
-			event_dialog.title = str(_event_data.get("title", "Evento de altamar"))
-			event_dialog.dialog_text = str(_event_data.get("description", "El Vigía informa de un evento."))
-			event_dialog.ok_button_text = "Continuar"
-			event_dialog.popup_centered()
+		_show_event_dialog()
 
 
 func can_transition(to_state: State) -> bool:
@@ -135,26 +139,30 @@ func force_state_for_debug(to_state: State) -> void:
 	_refresh_ui()
 
 
-func _connect_debug_button(node_path: NodePath, callback: Callable) -> void:
-	var button := get_node_or_null(node_path) as Button
-	if button and not button.pressed.is_connected(callback):
-		button.pressed.connect(callback)
-
-
 func _on_debug_event_pressed() -> void:
+	print("DEBUG: Forzar EVENT")
 	force_state_for_debug(State.EVENT)
-	if event_dialog:
-		event_dialog.title = str(_event_data.get("title", "Evento de altamar"))
-		event_dialog.dialog_text = str(_event_data.get("description", "Evento de prueba."))
-		event_dialog.popup_centered()
+	_show_event_dialog()
 
 
 func _on_debug_adrift_pressed() -> void:
+	print("DEBUG: Forzar ADRIFT")
 	force_state_for_debug(State.ADRIFT)
 
 
 func _on_debug_sunk_pressed() -> void:
+	print("DEBUG: Forzar SUNK")
 	force_state_for_debug(State.SUNK)
+
+
+func _show_event_dialog() -> void:
+	if not event_dialog:
+		push_warning("FSMController: EventDialog no está asignado.")
+		return
+	event_dialog.title = str(_event_data.get("title", "Evento de altamar"))
+	event_dialog.dialog_text = str(_event_data.get("description", "Evento de prueba."))
+	event_dialog.ok_button_text = "Continuar"
+	event_dialog.popup_centered()
 
 
 func _on_cta_pressed() -> void:
