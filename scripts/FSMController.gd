@@ -1,6 +1,8 @@
 class_name FSMController
 extends Node
 
+const PLAYER_SCENE: PackedScene = preload("res://Player.tscn")
+
 ## Local prototype FSM. Economic effects are mock data only; the server will own them later.
 signal state_changed(old_state: State, new_state: State, data: Dictionary)
 signal destination_requested
@@ -16,6 +18,7 @@ enum State {
 	SUNK
 }
 
+@onready var world: Node2D = get_node_or_null("../World") as Node2D
 @onready var cta_button: Button = get_node_or_null("../UI/BottomNav/BottomHBox/CenterCTA") as Button
 @onready var status_label: Label = get_node_or_null("../UI/TopBar/TopVBox/StatusLabel") as Label
 @onready var hull_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/HullLabel") as Label
@@ -48,6 +51,7 @@ var current_risk_level: String = "low"
 var _event_data: Dictionary = {}
 var _log_sequence: int = 0
 var _game_data: Dictionary = {}
+var _player: CharacterBody2D
 
 const CTA := {
 	State.FIRST_TIME_GPS: {"text": "⚓ CONFIGURAR GPS", "disabled": false},
@@ -72,6 +76,8 @@ const TRANSITIONS := {
 
 func _ready() -> void:
 	_load_game_data()
+	if not state_changed.is_connected(_on_fsm_state_changed):
+		state_changed.connect(_on_fsm_state_changed)
 	_log("BOOT", "FSM inicializando", {"scene": str(get_tree().current_scene.scene_file_path) if get_tree().current_scene else "unknown"})
 	_connect_button(cta_button, _on_cta_pressed, "CenterCTA")
 	_connect_button(force_event_button, _on_debug_event_pressed, "BtnForceEvent")
@@ -92,6 +98,34 @@ func _ready() -> void:
 	_populate_destination_options()
 	_refresh_ui()
 	_log("READY", "FSM lista", _snapshot())
+
+
+
+func _on_fsm_state_changed(_old_state: State, new_state: State, _data: Dictionary) -> void:
+	_sync_player_for_state(new_state)
+
+
+func _sync_player_for_state(state: State) -> void:
+	if state == State.PORT_IDLE:
+		if is_instance_valid(_player):
+			return
+		if world == null:
+			_log("PLAYER_SPAWN_FAILED", "No se encontró World para instanciar al jugador", {}, true)
+			return
+		var instance := PLAYER_SCENE.instantiate() as CharacterBody2D
+		if instance == null:
+			_log("PLAYER_SPAWN_FAILED", "Player.tscn no instancia un CharacterBody2D", {}, true)
+			return
+		world.add_child(instance)
+		instance.position = Vector2(640.0, 360.0)
+		_player = instance
+		_log("PLAYER_SPAWNED", "Jugador instanciado al entrar en PORT_IDLE", {"path": str(_player.get_path()), "position": {"x": 640, "y": 360}})
+		return
+
+	if is_instance_valid(_player):
+		_player.queue_free()
+		_player = null
+		_log("PLAYER_DESPAWNED", "Jugador retirado al salir de PORT_IDLE", {"state": _state_name(state)})
 
 
 func _load_game_data() -> void:
