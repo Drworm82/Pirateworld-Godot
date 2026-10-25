@@ -18,7 +18,9 @@ func _run_test() -> void:
 	# Old S2 schema must remain valid without any Macro navigation fields.
 	var old_schema: Dictionary = data.duplicate(true)
 	old_schema.erase("origin_id")
+	old_schema.erase("boat_types")
 	old_schema["ship"].erase("speed")
+	old_schema["ship"].erase("boat_type")
 	for destination in old_schema["destinations"]:
 		destination.erase("x")
 		destination.erase("y")
@@ -42,16 +44,25 @@ func _run_test() -> void:
 	# Coordinate-based duration and invalid-speed fallback.
 	var port_b: Dictionary = controller._find_destination_by_id("port_b")
 	var expected_distance := Vector2(300.0, 200.0).distance_to(Vector2(600.0, 600.0))
-	var expected_duration := expected_distance / float(data["ship"]["speed"])
+	var expected_duration := expected_distance / controller._active_boat_speed()
 	if not is_equal_approx(controller._calculate_travel_duration(port_b), expected_duration):
-		_fail("la duración por coordenadas no coincide con distancia / velocidad")
+		_fail("la duración por coordenadas no coincide con distancia / velocidad del barco activo")
+		return
+	var expected_cost := int(ceil(expected_duration / 5.0))
+	if controller._estimate_travel_cost(expected_duration) != expected_cost:
+		_fail("el costo estimado no coincide con ceil(duración / 5)")
 		return
 	var original_speed: Variant = controller._game_data["ship"]["speed"]
+	var original_boat_speed: Variant = controller._game_data.get("boat_types", {}).get("rowboat", {}).get("speed", null)
 	controller._game_data["ship"]["speed"] = 0.0
+	if controller._game_data.has("boat_types") and controller._game_data["boat_types"].has("rowboat"):
+		controller._game_data["boat_types"]["rowboat"]["speed"] = 0.0
 	if not is_equal_approx(controller._calculate_travel_duration(port_b), float(port_b["travel_seconds"])):
 		_fail("speed <= 0 no usó travel_seconds como respaldo")
 		return
 	controller._game_data["ship"]["speed"] = original_speed
+	if original_boat_speed != null:
+		controller._game_data["boat_types"]["rowboat"]["speed"] = original_boat_speed
 	var original_x: Variant = port_b["x"]
 	var original_y: Variant = port_b["y"]
 	port_b.erase("x")
@@ -66,6 +77,16 @@ func _run_test() -> void:
 	controller.request_state(controller.State.PORT_IDLE, {"test": true})
 	var starting_balance: int = controller.dobloons_onboard
 	var port_a: Dictionary = controller._find_destination_by_id("port_a")
+	var estimated_cost_for_route := controller._estimate_travel_cost(expected_duration)
+	controller.dobloons_onboard = estimated_cost_for_route - 1
+	var insufficient_balance := controller.dobloons_onboard
+	controller.destination_option.select(0)
+	controller._on_destination_confirmed()
+	if controller.current_state != controller.State.PORT_IDLE or controller.dobloons_onboard != insufficient_balance:
+		_fail("la ruta con saldo insuficiente no fue rechazada sin cobrar")
+		return
+	controller.dobloons_onboard = starting_balance
+	print("[S5-2-TEST] Estimación de costo y rechazo por saldo insuficiente: OK")
 	var port_b_x: float = float(port_b["x"])
 	var port_b_y: float = float(port_b["y"])
 	# Mutate the catalog entry itself so the selected destination sees the test coordinates.
@@ -91,6 +112,9 @@ func _run_test() -> void:
 	controller._on_destination_confirmed()
 	if controller.current_state != controller.State.PORT_TRAVEL:
 		_fail("no se pudo iniciar el viaje a port_b")
+		return
+	if controller.dobloons_onboard != starting_balance:
+		_fail("se descontaron doblones al confirmar la salida; solo deben consumirse durante el viaje")
 		return
 	if not is_equal_approx(controller.simulated_travel_seconds, expected_duration):
 		_fail("el controlador no aplicó la duración calculada")
