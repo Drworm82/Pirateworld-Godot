@@ -2,6 +2,7 @@ class_name FSMController
 extends Node
 
 const PLAYER_SCENE: PackedScene = preload("res://Player.tscn")
+const EVENT_EFFECTS_SCRIPT = preload("res://scripts/EventEffects.gd")
 
 ## Local prototype FSM. Economic effects are mock data only; the server will own them later.
 signal state_changed(old_state: State, new_state: State, data: Dictionary)
@@ -54,6 +55,7 @@ var destination_catalog: Array = []
 var event_catalog: Array = []
 var current_risk_level: String = "low"
 var _event_data: Dictionary = {}
+var _event_effects_applied: bool = false
 var _log_sequence: int = 0
 var _game_data: Dictionary = {}
 var _player: CharacterBody2D
@@ -284,6 +286,7 @@ func _process(delta: float) -> void:
 	if not event_triggered_this_trip and travel_elapsed >= simulated_travel_seconds * 0.5:
 		event_triggered_this_trip = true
 		_event_data = _roll_catalog_event()
+		_event_effects_applied = false
 		if not _event_data.is_empty():
 			current_risk_level = str(_event_data.get("risk_level", current_risk_level))
 			_log("AUTO_TRIGGER", "Evento de catálogo activado al 50% del viaje", {"event": _event_data, "elapsed": snappedf(travel_elapsed, 0.1)})
@@ -351,8 +354,36 @@ func resolve_event(next_state: State, data: Dictionary = {}) -> bool:
 	if current_state != State.EVENT:
 		_log("EVENT_RESOLVE_REJECTED", "Se intentó resolver un evento fuera del estado EVENT", {"requested_next_state": _state_name(next_state)}, true)
 		return false
-	_log("EVENT_RESOLVED", "Evento resuelto", {"next_state": _state_name(next_state), "data": data})
-	return request_state(next_state, data)
+	if _event_effects_applied:
+		_log("EVENT_RESOLVE_REJECTED", "Los efectos de este evento ya fueron aplicados", {"event_id": _event_data.get("id", "")}, false, true)
+		return false
+	var choice_id := str(data.get("choice_id", ""))
+	var effect_result: Dictionary = EVENT_EFFECTS_SCRIPT.resolve_effects(_event_data, choice_id)
+	if not bool(effect_result.get("ok", false)):
+		_log("EVENT_RESOLVE_REJECTED", "No se pudo resolver el efecto del evento", {
+			"event_id": _event_data.get("id", ""),
+			"reason": effect_result.get("error", "unknown"),
+			"choice_id": choice_id
+		}, false, true)
+		return false
+	var effects: Dictionary = effect_result.get("effects", {})
+	var hull_damage := int(effects.get("hull_damage", 0))
+	var doubloons_delta := int(effects.get("doubloons_delta", 0))
+	hull_hp = maxi(0, hull_hp - hull_damage)
+	dobloons_onboard = maxi(0, dobloons_onboard + doubloons_delta)
+	_event_effects_applied = true
+	_log("EVENT_EFFECTS_APPLIED", "Efectos del evento aplicados", {
+		"event_id": _event_data.get("id", ""),
+		"choice_id": choice_id,
+		"hull_damage": hull_damage,
+		"hull_hp": hull_hp,
+		"doubloons_delta": doubloons_delta,
+		"doubloons": dobloons_onboard
+	})
+	_refresh_ui()
+	var resolved_state := State.SUNK if hull_hp <= 0 else next_state
+	_log("EVENT_RESOLVED", "Evento resuelto", {"next_state": _state_name(resolved_state), "data": data})
+	return request_state(resolved_state, data)
 
 
 func force_state_for_debug(to_state: State) -> void:
@@ -362,6 +393,7 @@ func force_state_for_debug(to_state: State) -> void:
 		return
 	if to_state == State.EVENT:
 		_event_data = _pick_debug_event()
+		_event_effects_applied = false
 		if _event_data.is_empty():
 			_event_data = _make_test_event()
 	var old_state := current_state
@@ -545,9 +577,9 @@ func _on_destination_dialog_canceled() -> void:
 
 func _on_event_acknowledged() -> void:
 	_log("DIALOG_CONFIRMED", "EventDialog confirmado con Continuar", {"event_id": _event_data.get("id", "")})
-	if event_dialog:
+	var resolved := resolve_event(State.PORT_TRAVEL, {"result": "EVENT_ACKNOWLEDGED", "event_id": _event_data.get("id", "")})
+	if resolved and event_dialog:
 		event_dialog.hide()
-	resolve_event(State.PORT_TRAVEL, {"result": "EVENT_ACKNOWLEDGED", "event_id": _event_data.get("id", "")})
 
 
 func _make_test_event() -> Dictionary:
