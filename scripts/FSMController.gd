@@ -386,8 +386,6 @@ func _on_destination_confirmed() -> void:
 
 
 func _on_destination_dialog_canceled() -> void:
-	if sea_label:
-		sea_label.show()
 	_log("DIALOG_CANCELED", "Selección de destino cancelada")
 
 
