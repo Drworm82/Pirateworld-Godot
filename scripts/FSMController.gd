@@ -30,6 +30,7 @@ enum State {
 @onready var destination_option: OptionButton = get_node_or_null("../UI/DestinationDialog/DestinationOption") as OptionButton
 @onready var destination_help: Label = get_node_or_null("../UI/DestinationDialog/DestinationHelp") as Label
 @onready var event_dialog: ConfirmationDialog = get_node_or_null("../UI/EventDialog") as ConfirmationDialog
+@onready var trip_summary_dialog: AcceptDialog = get_node_or_null("../UI/TripSummaryDialog") as AcceptDialog
 @onready var event_choice_option: OptionButton = get_node_or_null("../UI/EventDialog/EventChoiceOption") as OptionButton
 @onready var debug_panel: Control = get_node_or_null("../UI/DebugPanel") as Control
 @onready var force_event_button: Button = get_node_or_null("../UI/DebugPanel/DebugVBox/BtnForceEvent") as Button
@@ -60,6 +61,8 @@ var _event_effects_applied: bool = false
 var _log_sequence: int = 0
 var _game_data: Dictionary = {}
 var _player: CharacterBody2D
+var trip_start_doubloons: int = 0
+var trip_start_hull_hp: int = 100
 
 const CTA := {
 	State.FIRST_TIME_GPS: {"text": "⚓ CONFIGURAR GPS", "disabled": false},
@@ -312,6 +315,8 @@ func _process(delta: float) -> void:
 			_refresh_ui()
 		var completed_elapsed := snappedf(travel_elapsed, 0.1)
 		var completed_destination := current_destination.duplicate(true)
+		var trip_net_doubloons := dobloons_onboard - trip_start_doubloons
+		var trip_hull_damage := maxi(0, trip_start_hull_hp - hull_hp)
 		if not str(completed_destination.get("id", "")).is_empty():
 			origin_id = str(completed_destination.get("id", ""))
 		travel_elapsed = 0.0
@@ -327,6 +332,19 @@ func _process(delta: float) -> void:
 			"destination_name": completed_destination.get("name", "")
 		})
 		request_state(State.PORT_IDLE, {"result": "DESTINATION_REACHED", "destination": completed_destination.get("id", "")})
+		_show_trip_summary(completed_elapsed, completed_destination, trip_net_doubloons, trip_hull_damage)
+
+
+func _show_trip_summary(duration: float, destination: Dictionary, net_doubloons: int, hull_damage: int) -> void:
+	if trip_summary_dialog == null:
+		_log("MISSING_NODE", "No se encontró TripSummaryDialog; resumen de viaje omitido", {}, true)
+		return
+	var destination_name := str(destination.get("name", destination.get("id", "Destino desconocido")))
+	var net_sign := "+" if net_doubloons > 0 else ""
+	trip_summary_dialog.title = "Resumen del viaje"
+	trip_summary_dialog.dialog_text = "Llegada a %s\nDuración: %s\nDoblones netos: %s%d\nDaño al casco: %d" % [destination_name, _format_duration(duration), net_sign, net_doubloons, hull_damage]
+	trip_summary_dialog.popup_centered()
+	_log("TRIP_SUMMARY_SHOWN", "Resumen de viaje mostrado", {"destination_id": destination.get("id", ""), "duration_seconds": duration, "net_doubloons": net_doubloons, "hull_damage": hull_damage})
 
 
 func _roll_catalog_event() -> Dictionary:
@@ -577,6 +595,8 @@ func _on_destination_confirmed() -> void:
 			destination_help.text = "Saldo insuficiente: necesitas %d y tienes %d doblones." % [estimated_cost, dobloons_onboard]
 		return
 	current_destination = destination.duplicate(true)
+	trip_start_doubloons = dobloons_onboard
+	trip_start_hull_hp = hull_hp
 	simulated_travel_seconds = duration
 	travel_elapsed = 0.0
 	last_consumed_tick = 0
