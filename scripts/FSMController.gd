@@ -16,18 +16,20 @@ enum State {
 	SUNK
 }
 
-@export var cta_button: Button
-@export var status_label: Label
-@export var hull_label: Label
-@export var doubloons_label: Label
-@export var eta_label: Label
-@export var risk_label: Label
-@export var destination_dialog: ConfirmationDialog
-@export var event_dialog: ConfirmationDialog
-@export var debug_panel: Control
-@export var force_event_button: Button
-@export var force_adrift_button: Button
-@export var force_sunk_button: Button
+# Resolve scene nodes by their actual paths instead of exported Node properties.
+# This avoids NodePath-to-Node assignment issues in the .tscn file.
+@onready var cta_button: Button = get_node_or_null("../UI/BottomNav/BottomHBox/CenterCTA") as Button
+@onready var status_label: Label = get_node_or_null("../UI/TopBar/TopVBox/StatusLabel") as Label
+@onready var hull_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/HullLabel") as Label
+@onready var doubloons_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/DoubloonsLabel") as Label
+@onready var eta_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/EtaLabel") as Label
+@onready var risk_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/RiskLabel") as Label
+@onready var destination_dialog: ConfirmationDialog = get_node_or_null("../UI/DestinationDialog") as ConfirmationDialog
+@onready var event_dialog: ConfirmationDialog = get_node_or_null("../UI/EventDialog") as ConfirmationDialog
+@onready var debug_panel: Control = get_node_or_null("../UI/DebugPanel") as Control
+@onready var force_event_button: Button = get_node_or_null("../UI/DebugPanel/DebugVBox/BtnForceEvent") as Button
+@onready var force_adrift_button: Button = get_node_or_null("../UI/DebugPanel/DebugVBox/BtnForceAdrift") as Button
+@onready var force_sunk_button: Button = get_node_or_null("../UI/DebugPanel/DebugVBox/BtnForceSunk") as Button
 
 @export_range(5.0, 120.0, 1.0) var simulated_travel_seconds: float = 20.0
 @export_range(1, 100, 1) var starting_doubloons: int = 20
@@ -64,10 +66,10 @@ const TRANSITIONS := {
 
 func _ready() -> void:
 	dobloons_onboard = starting_doubloons
-	_connect_button(cta_button, _on_cta_pressed, "cta_button")
-	_connect_button(force_event_button, _on_debug_event_pressed, "force_event_button")
-	_connect_button(force_adrift_button, _on_debug_adrift_pressed, "force_adrift_button")
-	_connect_button(force_sunk_button, _on_debug_sunk_pressed, "force_sunk_button")
+	_connect_button(cta_button, _on_cta_pressed, "CenterCTA")
+	_connect_button(force_event_button, _on_debug_event_pressed, "BtnForceEvent")
+	_connect_button(force_adrift_button, _on_debug_adrift_pressed, "BtnForceAdrift")
+	_connect_button(force_sunk_button, _on_debug_sunk_pressed, "BtnForceSunk")
 	if destination_dialog and not destination_dialog.confirmed.is_connected(_on_destination_confirmed):
 		destination_dialog.confirmed.connect(_on_destination_confirmed)
 	if event_dialog and not event_dialog.confirmed.is_connected(_on_event_acknowledged):
@@ -75,13 +77,13 @@ func _ready() -> void:
 	_refresh_ui()
 
 
-func _connect_button(button: Button, callback: Callable, property_name: String) -> void:
+func _connect_button(button: Button, callback: Callable, node_name: String) -> void:
 	if button == null:
-		push_error("FSMController: no está asignado '%s' en el Inspector/escena." % property_name)
+		push_error("FSMController: no se encontró el nodo Button '%s'. Revisa la ruta en Main.tscn." % node_name)
 		return
 	if not button.pressed.is_connected(callback):
 		button.pressed.connect(callback)
-	print("FSMController: conectado ", property_name, " -> ", button.get_path())
+	print("FSMController: conectado ", node_name, " -> ", button.get_path())
 
 
 func _process(delta: float) -> void:
@@ -157,7 +159,7 @@ func _on_debug_sunk_pressed() -> void:
 
 func _show_event_dialog() -> void:
 	if not event_dialog:
-		push_warning("FSMController: EventDialog no está asignado.")
+		push_warning("FSMController: no se encontró EventDialog.")
 		return
 	event_dialog.title = str(_event_data.get("title", "Evento de altamar"))
 	event_dialog.dialog_text = str(_event_data.get("description", "Evento de prueba."))
