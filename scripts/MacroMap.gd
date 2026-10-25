@@ -16,6 +16,27 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+func _input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton:
+		return
+	var mouse_event := event as InputEventMouseButton
+	if not mouse_event.pressed or mouse_event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if controller == null or int(controller.current_state) != 1:
+		return
+
+	var click_position := to_local(mouse_event.position)
+	var destinations: Array = controller.destination_catalog
+	for destination in destinations:
+		if typeof(destination) != TYPE_DICTIONARY or not destination.has("x") or not destination.has("y"):
+			continue
+		var point := _position_of(destination)
+		if click_position.distance_to(point) <= 20.0:
+			controller.select_destination_from_map(str(destination.get("id", "")))
+			get_viewport().set_input_as_handled()
+			return
+
+
 func _draw() -> void:
 	if controller == null:
 		return
@@ -83,7 +104,14 @@ func _draw() -> void:
 		var duration_text := "%d s" % int(ceil(maxf(0.0, float(controller.simulated_travel_seconds) - float(controller.travel_elapsed))))
 		draw_string(ThemeDB.fallback_font, Vector2(22, 130), "NAVEGACIÓN  ·  %s  ·  ETA %s" % [str(current_destination.get("name", "Destino")), duration_text], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f2f6f7"))
 	else:
-		draw_string(ThemeDB.fallback_font, Vector2(22, 130), "MAPA DE NAVEGACIÓN  ·  Selecciona un puerto y zarpa", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f2f6f7"))
+		var selected_id := str(selected_destination.get("id", ""))
+		if selected_id.is_empty():
+			draw_string(ThemeDB.fallback_font, Vector2(22, 130), "MAPA DE NAVEGACIÓN  ·  Haz clic en un puerto para ver sus opciones", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f2f6f7"))
+		else:
+			var selected_name := str(selected_destination.get("name", selected_id))
+			var selected_cost := int(selected_destination.get("cost", 0))
+			var selected_duration := int(round(controller.call("_calculate_travel_duration", selected_destination)))
+			draw_string(ThemeDB.fallback_font, Vector2(22, 130), "DESTINO: %s  ·  %ds  ·  COSTO %d doblones  ·  Pulsa ZARPAR para confirmar" % [selected_name, selected_duration, selected_cost], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#f2f6f7"))
 
 
 func _find_destination(destinations: Array, destination_id: String) -> Dictionary:
