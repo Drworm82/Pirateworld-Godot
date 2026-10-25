@@ -458,7 +458,8 @@ func _event_is_combat() -> bool:
 
 
 func _event_has_choices() -> bool:
-	return _event_is_combat() and _event_data.get("choices", []) is Array and not (_event_data.get("choices", []) as Array).is_empty()
+	var choices: Variant = _event_data.get("choices", [])
+	return _event_is_combat() and typeof(choices) == TYPE_ARRAY and not choices.is_empty()
 
 
 func _on_cta_pressed() -> void:
