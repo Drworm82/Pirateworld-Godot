@@ -164,3 +164,7 @@ ok_button_text = "Continuar"
 custom_minimum_size = Vector2(360, 36)
 layout_mode = 2
 visible = false
+
+[node name="TripSummaryDialog" type="AcceptDialog" parent="UI"]
+title = "Resumen del viaje"
+dialog_text = "Resumen de la travesía."
