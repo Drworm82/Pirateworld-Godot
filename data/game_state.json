@@ -1,0 +1,20 @@
+{
+  "current_state": "FIRST_TIME_GPS",
+  "destination_id": "",
+  "ship": {
+    "hull_hp": 100,
+    "hull_max": 100,
+    "dobloons_onboard": 50,
+    "risk_level": "low",
+    "eta_seconds": 0
+  },
+  "destinations": [
+    { "id": "port_a", "name": "Puerto A", "travel_seconds": 30, "cost": 5 },
+    { "id": "port_b", "name": "Puerto B", "travel_seconds": 60, "cost": 10 }
+  ],
+  "events": [
+    { "id": "storm_01", "type": "storm", "title": "Tormenta", "description": "Una tormenta golpea el casco.", "trigger_chance": 0.2, "risk_level": "medium" },
+    { "id": "wreck_01", "type": "wreck", "title": "Naufragio", "description": "Restos a la deriva.", "trigger_chance": 0.1, "risk_level": "low" },
+    { "id": "combat_01", "type": "combat", "title": "Combate", "description": "Un barco hostil se acerca.", "trigger_chance": 0.1, "risk_level": "high" }
+  ]
+}
