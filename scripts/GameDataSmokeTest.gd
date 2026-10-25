@@ -91,12 +91,19 @@ func _run_test() -> void:
 	controller.event_catalog = [forced_event]
 	controller.travel_elapsed = 49.9
 	controller._process(0.2)
-	if controller.current_state != controller.State.EVENT:
-		printerr("[S2-TEST] ERROR: el evento forzado no llevó al estado EVENT")
+	# A catalog event marked auto_resolve transitions through EVENT and back
+	# to PORT_TRAVEL within the same _process() call. Verify that it triggered
+	# and resolved, rather than requiring EVENT to remain the final state.
+	if not controller.event_triggered_this_trip:
+		printerr("[S2-TEST] ERROR: el evento forzado no se activó")
 		quit(1)
 		return
 	if str(controller._event_data.get("id", "")) != str(forced_event.get("id", "")):
 		printerr("[S2-TEST] ERROR: el evento activo no coincide con el catálogo")
+		quit(1)
+		return
+	if controller.current_state != controller.State.PORT_TRAVEL and controller.current_state != controller.State.EVENT:
+		printerr("[S2-TEST] ERROR: el evento no dejó el viaje en EVENT ni lo reanudó en PORT_TRAVEL")
 		quit(1)
 		return
 	if int(controller.last_consumed_tick) != 10 or int(controller.dobloons_onboard) != 40:
