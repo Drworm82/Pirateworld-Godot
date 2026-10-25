@@ -45,19 +45,19 @@ func _run_test() -> void:
 		printerr("[S2-TEST] ERROR: no se encontró DestinationOption en el diálogo")
 		quit(1)
 		return
-	if controller.destination_option.item_count != 2:
-		printerr("[S2-TEST] ERROR: el selector no contiene 2 destinos")
+	if controller.destination_option.item_count != 1:
+		printerr("[S2-TEST] ERROR: el selector debe excluir el puerto de origen y contener 1 destino")
 		quit(1)
 		return
 
 	print("[S2-TEST] FSM cargó el catálogo de destinos y eventos")
 	print("[S2-TEST] Selector de destinos: ", controller.destination_option.item_count, " opciones")
 
-	# Select and start the second destination.
-	controller.destination_option.select(1)
+	# The origin (port_a) is excluded, so port_b is the only selectable option.
+	controller.destination_option.select(0)
 	var selected_destination: Dictionary = controller._selected_destination()
 	if str(selected_destination.get("id", "")) != "port_b":
-		printerr("[S2-TEST] ERROR: seleccionar la segunda opción no devuelve port_b")
+		printerr("[S2-TEST] ERROR: la única opción disponible no devuelve port_b")
 		quit(1)
 		return
 
