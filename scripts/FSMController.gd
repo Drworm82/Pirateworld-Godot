@@ -197,7 +197,6 @@ func _selected_destination() -> Dictionary:
 func _process(delta: float) -> void:
 	if current_state != State.PORT_TRAVEL:
 		return
-	var previous_elapsed := travel_elapsed
 	travel_elapsed += delta
 	var eta_second := int(ceil(maxf(0.0, simulated_travel_seconds - travel_elapsed)))
 	if eta_second != _last_eta_second:
