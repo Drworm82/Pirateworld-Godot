@@ -52,8 +52,36 @@ func _run_test() -> void:
 
 	print("[S2-TEST] FSM cargó el catálogo de destinos y eventos")
 	print("[S2-TEST] Selector de destinos: ", controller.destination_option.item_count, " opciones")
-	print("[S2-TEST] Casco: ", controller.hull_hp, "/", controller.hull_max)
-	print("[S2-TEST] Doblones iniciales: ", controller.dobloons_onboard)
-	print("[S2-TEST] INTEGRACIÓN BÁSICA CORRECTA")
 
+	# Exercise the second destination without opening the dialog interactively.
+	controller.destination_option.select(1)
+	var selected_destination: Dictionary = controller._selected_destination()
+	if str(selected_destination.get("id", "")) != "port_b":
+		printerr("[S2-TEST] ERROR: seleccionar la segunda opción no devuelve port_b")
+		quit(1)
+		return
+
+	controller.request_state(controller.State.PORT_IDLE, {"test": true})
+	controller._on_destination_confirmed()
+	if controller.current_state != controller.State.PORT_TRAVEL:
+		printerr("[S2-TEST] ERROR: confirmar destino no inició el viaje")
+		quit(1)
+		return
+	if int(controller.dobloons_onboard) != 40:
+		printerr("[S2-TEST] ERROR: el costo de port_b no se descontó correctamente; saldo esperado 40")
+		quit(1)
+		return
+	if int(controller.simulated_travel_seconds) != 60:
+		printerr("[S2-TEST] ERROR: la duración de port_b no se aplicó; se esperaban 60 segundos")
+		quit(1)
+		return
+	if str(controller.current_destination.get("id", "")) != "port_b":
+		printerr("[S2-TEST] ERROR: el destino activo no es port_b")
+		quit(1)
+		return
+
+	print("[S2-TEST] Destino seleccionado: ", controller.current_destination.get("name"))
+	print("[S2-TEST] Duración aplicada: ", int(controller.simulated_travel_seconds), " s")
+	print("[S2-TEST] Costo descontado: 10; saldo restante: ", controller.dobloons_onboard)
+	print("[S2-TEST] INTEGRACIÓN Y FLUJO DE DESTINO CORRECTOS")
 	quit(0)
