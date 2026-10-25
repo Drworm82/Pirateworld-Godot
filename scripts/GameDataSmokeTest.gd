@@ -53,7 +53,7 @@ func _run_test() -> void:
 	print("[S2-TEST] FSM cargó el catálogo de destinos y eventos")
 	print("[S2-TEST] Selector de destinos: ", controller.destination_option.item_count, " opciones")
 
-	# Exercise the second destination without opening the dialog interactively.
+	# Select and start the second destination.
 	controller.destination_option.select(1)
 	var selected_destination: Dictionary = controller._selected_destination()
 	if str(selected_destination.get("id", "")) != "port_b":
@@ -83,5 +83,25 @@ func _run_test() -> void:
 	print("[S2-TEST] Destino seleccionado: ", controller.current_destination.get("name"))
 	print("[S2-TEST] Duración aplicada: ", int(controller.simulated_travel_seconds), " s")
 	print("[S2-TEST] Costo descontado: 10; saldo restante: ", controller.dobloons_onboard)
-	print("[S2-TEST] INTEGRACIÓN Y FLUJO DE DESTINO CORRECTOS")
+
+	# Simulate reaching the end of the trip without relying on random events.
+	controller.event_triggered_this_trip = true
+	controller.travel_elapsed = controller.simulated_travel_seconds - 0.1
+	controller._process(0.2)
+	if controller.current_state != controller.State.PORT_IDLE:
+		printerr("[S2-TEST] ERROR: completar el tiempo de viaje no devolvió el estado a PORT_IDLE")
+		quit(1)
+		return
+	if not controller.current_destination.is_empty():
+		printerr("[S2-TEST] ERROR: el destino activo no se limpió al llegar")
+		quit(1)
+		return
+	if controller.travel_elapsed != 0.0:
+		printerr("[S2-TEST] ERROR: el tiempo de viaje no se reinició al llegar")
+		quit(1)
+		return
+
+	print("[S2-TEST] Llegada a Puerto B: correcta")
+	print("[S2-TEST] Destino y temporizador limpiados")
+	print("[S2-TEST] INTEGRACIÓN, INICIO Y FINAL DE VIAJE CORRECTOS")
 	quit(0)
