@@ -43,6 +43,8 @@ var dobloons_onboard: int = 20
 var hull_hp: int = 100
 var hull_max: int = 100
 var travel_elapsed: float = 0.0
+var last_consumed_tick: int = 0
+var origin_id: String = ""
 var _last_eta_second: int = -1
 var event_triggered_this_trip: bool = false
 var current_destination: Dictionary = {}
@@ -139,6 +141,7 @@ func _load_game_data() -> void:
 		hull_hp = 100
 		hull_max = 100
 		destination_catalog = [{"id": "port_a", "name": "Puerto A", "travel_seconds": simulated_travel_seconds, "cost": 0}]
+		origin_id = "port_a"
 		event_catalog = []
 		current_risk_level = "low"
 		return
@@ -149,6 +152,9 @@ func _load_game_data() -> void:
 	hull_max = int(ship.get("hull_max", 100))
 	current_risk_level = str(ship.get("risk_level", "low"))
 	destination_catalog = _game_data.get("destinations", []).duplicate(true)
+	origin_id = str(_game_data.get("origin_id", ""))
+	if origin_id.is_empty() and not destination_catalog.is_empty():
+		origin_id = str(destination_catalog[0].get("id", ""))
 	event_catalog = _game_data.get("events", []).duplicate(true)
 	_log("DATA_LOADED", "Datos de juego cargados desde JSON", {
 		"ship": {"hull_hp": hull_hp, "hull_max": hull_max, "doubloons": dobloons_onboard, "risk_level": current_risk_level},
@@ -197,12 +203,12 @@ func _process(delta: float) -> void:
 	if eta_second != _last_eta_second:
 		_last_eta_second = eta_second
 		_refresh_ui()
-	var expected_burn := int(floor(travel_elapsed / 5.0))
-	var actual_burn := int(floor(previous_elapsed / 5.0))
-	if expected_burn > actual_burn:
-		var burn_amount := expected_burn - actual_burn
+	var expected_burn_tick := int(floor(travel_elapsed / 5.0))
+	if expected_burn_tick > last_consumed_tick:
+		var burn_amount := expected_burn_tick - last_consumed_tick
+		last_consumed_tick = expected_burn_tick
 		dobloons_onboard = maxi(0, dobloons_onboard - burn_amount)
-		_log("FUEL_BURN", "Se consumieron doblones durante el viaje", {"burned": burn_amount, "remaining": dobloons_onboard, "elapsed": snappedf(travel_elapsed, 0.1)})
+		_log("FUEL_BURN", "Se consumieron doblones durante el viaje", {"burned": burn_amount, "remaining": dobloons_onboard, "elapsed": snappedf(travel_elapsed, 0.1), "consumed_tick": last_consumed_tick})
 		_refresh_ui()
 	if dobloons_onboard <= 0:
 		_log("AUTO_TRIGGER", "Combustible agotado; se fuerza ADRIFT", {"reason": "FUEL_EMPTY"}, true)
@@ -221,9 +227,12 @@ func _process(delta: float) -> void:
 	if travel_elapsed >= simulated_travel_seconds:
 		var completed_elapsed := snappedf(travel_elapsed, 0.1)
 		var completed_destination := current_destination.duplicate(true)
+		if not str(completed_destination.get("id", "")).is_empty():
+			origin_id = str(completed_destination.get("id", ""))
 		travel_elapsed = 0.0
 		event_triggered_this_trip = false
 		current_destination = {}
+		last_consumed_tick = 0
 		current_risk_level = str(_game_data.get("ship", {}).get("risk_level", "low"))
 		_log("TRAVEL_COMPLETED", "Viaje completado; llegada a puerto", {
 			"elapsed_seconds": completed_elapsed,
@@ -341,6 +350,7 @@ func _on_cta_pressed() -> void:
 		State.ADRIFT:
 			dobloons_onboard += emergency_doubloons
 			travel_elapsed = maxf(0.0, travel_elapsed - 5.0)
+			last_consumed_tick = mini(last_consumed_tick, int(floor(travel_elapsed / 5.0)))
 			_log("MOCK_RECOVERY", "Combustible de emergencia simulado; no se mostró anuncio real", {"added_doubloons": emergency_doubloons, "balance": dobloons_onboard})
 			request_state(State.PORT_TRAVEL, {"result": "MOCK_EMERGENCY_FUEL"})
 		State.SUNK:
@@ -357,10 +367,45 @@ func _on_cta_pressed() -> void:
 	_log("CTA_HANDLED", "CTA procesado", _snapshot())
 
 
+func _find_destination_by_id(destination_id: String) -> Dictionary:
+	for destination in destination_catalog:
+		if str(destination.get("id", "")) == destination_id:
+			return destination
+	return {}
+
+
+func _macro_route_distance(destination: Dictionary) -> float:
+	var origin := _find_destination_by_id(origin_id)
+	if origin.is_empty():
+		return -1.0
+	for key in ["x", "y"]:
+		if not origin.has(key) or not destination.has(key):
+			return -1.0
+	var origin_position := Vector2(float(origin.get("x", 0.0)), float(origin.get("y", 0.0)))
+	var destination_position := Vector2(float(destination.get("x", 0.0)), float(destination.get("y", 0.0)))
+	return origin_position.distance_to(destination_position)
+
+
+func _calculate_travel_duration(destination: Dictionary) -> float:
+	var distance := _macro_route_distance(destination)
+	var speed_value: Variant = _game_data.get("ship", {}).get("speed", 0.0)
+	if distance >= 0.0 and float(speed_value) > 0.0:
+		if distance <= 0.0:
+			return 0.0
+		return distance / float(speed_value)
+	return float(destination.get("travel_seconds", simulated_travel_seconds))
+
+
 func _on_destination_confirmed() -> void:
 	var destination := _selected_destination()
 	if destination.is_empty():
 		_log("DESTINATION_REJECTED", "No hay un destino válido seleccionado", {"selected_id": _selected_destination_id()}, true)
+		return
+	var route_distance := _macro_route_distance(destination)
+	if route_distance == 0.0:
+		_log("DESTINATION_REJECTED", "El destino coincide con el puerto de origen", {"origin_id": origin_id, "destination_id": destination.get("id", "")}, true)
+		if status_label:
+			status_label.text = "Ya estás en ese puerto"
 		return
 	var cost := int(destination.get("cost", 0))
 	if dobloons_onboard < cost:
@@ -370,8 +415,9 @@ func _on_destination_confirmed() -> void:
 		return
 	dobloons_onboard -= cost
 	current_destination = destination.duplicate(true)
-	simulated_travel_seconds = float(destination.get("travel_seconds", simulated_travel_seconds))
+	simulated_travel_seconds = maxf(0.0, _calculate_travel_duration(destination))
 	travel_elapsed = 0.0
+	last_consumed_tick = 0
 	_last_eta_second = -1
 	event_triggered_this_trip = false
 	current_risk_level = str(_game_data.get("ship", {}).get("risk_level", "low"))
@@ -379,6 +425,8 @@ func _on_destination_confirmed() -> void:
 		"destination_id": current_destination.get("id", ""),
 		"name": current_destination.get("name", ""),
 		"travel_seconds": simulated_travel_seconds,
+		"origin_id": origin_id,
+		"route_distance": route_distance,
 		"cost": cost,
 		"remaining_doubloons": dobloons_onboard
 	})
@@ -465,6 +513,8 @@ func _snapshot() -> Dictionary:
 		"travel_elapsed": snappedf(travel_elapsed, 0.1),
 		"travel_seconds": simulated_travel_seconds,
 		"destination_id": current_destination.get("id", ""),
+		"origin_id": origin_id,
+		"last_consumed_tick": last_consumed_tick,
 		"risk_level": current_risk_level,
 		"event_triggered_this_trip": event_triggered_this_trip,
 		"cta_text": cta_button.text if cta_button else "<missing>",
