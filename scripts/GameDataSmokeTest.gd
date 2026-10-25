@@ -106,9 +106,12 @@ func _run_test() -> void:
 	print("[S2-TEST] Evento de catálogo activado: ", controller._event_data.get("id"))
 	print("[S2-TEST] Consumo durante el viaje: 10 doblones en 10 intervalos; saldo ", controller.dobloons_onboard)
 
-	controller._on_event_acknowledged()
+	# The catalog event may auto-resolve during _process(), so it can already
+	# have returned to PORT_TRAVEL before this acknowledgment call.
+	if controller.current_state == controller.State.EVENT:
+		controller._on_event_acknowledged()
 	if controller.current_state != controller.State.PORT_TRAVEL:
-		printerr("[S2-TEST] ERROR: confirmar evento no reanudó el viaje")
+		printerr("[S2-TEST] ERROR: resolver evento no reanudó el viaje")
 		quit(1)
 		return
 	print("[S2-TEST] Confirmar evento reanuda el viaje")
