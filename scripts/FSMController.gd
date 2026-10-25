@@ -391,7 +391,7 @@ func _calculate_travel_duration(destination: Dictionary) -> float:
 	if distance >= 0.0 and float(speed_value) > 0.0:
 		if distance <= 0.0:
 			return 0.0
-		return distance / float(speed_value)
+		return maxf(0.001, snappedf(distance / float(speed_value), 0.001))
 	return float(destination.get("travel_seconds", simulated_travel_seconds))
 
 
