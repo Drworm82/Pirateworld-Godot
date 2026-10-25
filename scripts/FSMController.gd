@@ -7,7 +7,6 @@ const EVENT_EFFECTS_SCRIPT = preload("res://scripts/EventEffects.gd")
 ## Local prototype FSM. Economic effects are mock data only; the server will own them later.
 signal state_changed(old_state: State, new_state: State, data: Dictionary)
 signal destination_requested
-signal recovery_requested
 
 enum State {
 	FIRST_TIME_GPS,
@@ -71,7 +70,7 @@ const CTA := {
 	State.PAUSED_AT_SEA: {"text": "▶ REANUDAR VIAJE", "disabled": false},
 	State.EVENT: {"text": "⚠ EN EVENTO", "disabled": true},
 	State.ADRIFT: {"text": "⚓ DERIVA: VER ANUNCIO (+5 🪙)", "disabled": false},
-	State.SUNK: {"text": "💀 REPARAR BARCO Y VOLVER A PUERTO", "disabled": false}
+	State.SUNK: {"text": "💀 BARCO HUNDIDO — NO RECUPERABLE", "disabled": true}
 }
 
 const TRANSITIONS := {
@@ -81,7 +80,7 @@ const TRANSITIONS := {
 	State.PAUSED_AT_SEA: [State.PORT_TRAVEL, State.EVENT, State.ADRIFT, State.SUNK],
 	State.EVENT: [State.PORT_TRAVEL, State.PAUSED_AT_SEA, State.ADRIFT, State.SUNK, State.PORT_IDLE],
 	State.ADRIFT: [State.PORT_IDLE, State.PORT_TRAVEL, State.EVENT, State.SUNK],
-	State.SUNK: [State.PORT_IDLE]
+	State.SUNK: []
 }
 
 
@@ -527,17 +526,6 @@ func _on_cta_pressed() -> void:
 				"consumed_tick": last_consumed_tick
 			})
 			request_state(State.PORT_TRAVEL, {"result": "MOCK_EMERGENCY_FUEL", "resumed_at_elapsed": travel_elapsed})
-		State.SUNK:
-			hull_hp = mini(25, hull_max)
-			dobloons_onboard = emergency_doubloons
-			travel_elapsed = 0.0
-			_last_eta_second = -1
-			event_triggered_this_trip = false
-			current_destination = {}
-			current_risk_level = "low"
-			_log("MOCK_RECOVERY", "Recuperación simulada del barco", {"hull_hp": hull_hp, "doubloons": dobloons_onboard})
-			request_state(State.PORT_IDLE, {"result": "MOCK_RECOVERY"})
-			recovery_requested.emit()
 	_log("CTA_HANDLED", "CTA procesado", _snapshot())
 
 
