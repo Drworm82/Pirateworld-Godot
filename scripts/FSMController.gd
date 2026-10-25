@@ -266,6 +266,8 @@ func select_destination_from_map(destination_id: String) -> bool:
 
 
 func _process(delta: float) -> void:
+	# EVENT suspende la simulación del viaje: no avanza el tiempo ni consume doblones
+	# hasta que el jugador resuelva el evento y volvamos a PORT_TRAVEL.
 	if current_state != State.PORT_TRAVEL:
 		return
 	travel_elapsed += delta
@@ -437,10 +439,10 @@ func _show_event_dialog() -> void:
 		return
 	event_dialog.title = str(_event_data.get("title", "Evento de altamar"))
 	event_dialog.dialog_text = str(_event_data.get("description", "Evento de prueba."))
-	event_dialog.ok_button_text = "Continuar"
+	event_dialog.ok_button_text = "Resolver combate" if _event_is_combat() else "Continuar"
 	if event_choice_option:
 		event_choice_option.clear()
-		var choices: Array = _event_data.get("choices", [])
+		var choices: Array = _event_data.get("choices", []) if _event_is_combat() else []
 		event_choice_option.visible = not choices.is_empty()
 		for choice in choices:
 			event_choice_option.add_item(str(choice.get("label", choice.get("id", "Opción"))))
@@ -448,7 +450,16 @@ func _show_event_dialog() -> void:
 		if event_choice_option.item_count > 0:
 			event_choice_option.select(0)
 	event_dialog.popup_centered()
-	_log("DIALOG_SHOWN", "EventDialog abierto", {"title": event_dialog.title, "visible": event_dialog.visible, "text": event_dialog.dialog_text, "choice_count": _event_data.get("choices", []).size() if _event_data.get("choices", []) is Array else 0})
+	_log("DIALOG_SHOWN", "EventDialog abierto", {"title": event_dialog.title, "visible": event_dialog.visible, "text": event_dialog.dialog_text, "is_combat": _event_is_combat(), "choice_count": event_choice_option.item_count if event_choice_option else 0})
+
+
+func _event_is_combat() -> bool:
+	return str(_event_data.get("type", "")) == "combat"
+
+
+func _event_has_choices() -> bool:
+	var choices: Variant = _event_data.get("choices", [])
+	return _event_is_combat() and typeof(choices) == TYPE_ARRAY and not choices.is_empty()
 
 
 func _on_cta_pressed() -> void:
@@ -590,12 +601,12 @@ func _on_destination_dialog_canceled() -> void:
 
 func _on_event_acknowledged() -> void:
 	var resolution_data := {"result": "EVENT_ACKNOWLEDGED", "event_id": _event_data.get("id", "")}
-	if _event_data.has("choices"):
+	if _event_has_choices():
 		if event_choice_option == null or event_choice_option.selected < 0:
-			_log("EVENT_RESOLVE_REJECTED", "No hay una opción seleccionada", {"event_id": _event_data.get("id", "")}, false, true)
+			_log("EVENT_RESOLVE_REJECTED", "No hay una opción de combate seleccionada", {"event_id": _event_data.get("id", "")}, false, true)
 			return
 		resolution_data["choice_id"] = str(event_choice_option.get_item_metadata(event_choice_option.selected))
-	_log("DIALOG_CONFIRMED", "EventDialog confirmado con Continuar", {"event_id": _event_data.get("id", ""), "choice_id": resolution_data.get("choice_id", "")})
+	_log("DIALOG_CONFIRMED", "EventDialog confirmado", {"event_id": _event_data.get("id", ""), "is_combat": _event_is_combat(), "choice_id": resolution_data.get("choice_id", "")})
 	var resolved := resolve_event(State.PORT_TRAVEL, resolution_data)
 	if resolved and event_dialog:
 		event_dialog.hide()

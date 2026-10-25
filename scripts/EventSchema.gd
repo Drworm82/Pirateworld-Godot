@@ -17,6 +17,8 @@ static func validate_event(event_data: Variant) -> String:
 			return "%s: effects: %s" % [event_id, effects_error]
 
 	if event_data.has("choices"):
+		if str(event_data.get("type", "")) != "combat":
+			return "%s: choices solo está permitido en eventos de combate" % event_id
 		var choices: Variant = event_data["choices"]
 		if typeof(choices) != TYPE_ARRAY:
 			return "%s: choices debe ser una lista" % event_id
