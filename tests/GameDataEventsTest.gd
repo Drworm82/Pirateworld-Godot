@@ -1,5 +1,7 @@
 extends SceneTree
 
+const EVENT_SCHEMA_SCRIPT = preload("res://scripts/EventSchema.gd")
+
 var _failures := 0
 
 
@@ -61,7 +63,7 @@ func _with(base: Dictionary, extra: Dictionary) -> Dictionary:
 
 
 func _expect_ok(label: String, event_data: Variant) -> void:
-	var error_message := EventSchema.validate_event(event_data)
+	var error_message := EVENT_SCHEMA_SCRIPT.validate_event(event_data)
 	if not error_message.is_empty():
 		_fail("%s: esperaba válido, recibió %s" % [label, error_message])
 	else:
@@ -69,7 +71,7 @@ func _expect_ok(label: String, event_data: Variant) -> void:
 
 
 func _expect_fail(label: String, event_data: Variant) -> void:
-	if EventSchema.validate_event(event_data).is_empty():
+	if EVENT_SCHEMA_SCRIPT.validate_event(event_data).is_empty():
 		_fail("%s: esperaba rechazo, pasó" % label)
 	else:
 		print("OK: rechazado - ", label)
