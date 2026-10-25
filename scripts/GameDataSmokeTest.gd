@@ -67,12 +67,12 @@ func _run_test() -> void:
 		printerr("[S2-TEST] ERROR: confirmar destino no inició el viaje")
 		quit(1)
 		return
-	if int(controller.dobloons_onboard) != 40:
-		printerr("[S2-TEST] ERROR: el costo de port_b no se descontó correctamente; saldo esperado 40")
+	if int(controller.dobloons_onboard) != 50:
+		printerr("[S2-TEST] ERROR: el saldo cambió al confirmar la salida; el consumo debe ocurrir durante el viaje")
 		quit(1)
 		return
-	if int(controller.simulated_travel_seconds) != 60:
-		printerr("[S2-TEST] ERROR: la duración de port_b no se aplicó; se esperaban 60 segundos")
+	if not is_equal_approx(controller.simulated_travel_seconds, 100.0):
+		printerr("[S2-TEST] ERROR: la duración de port_b no coincide con 500 unidades / 5 unidades por segundo (100 s)")
 		quit(1)
 		return
 	if str(controller.current_destination.get("id", "")) != "port_b":
@@ -82,27 +82,43 @@ func _run_test() -> void:
 
 	print("[S2-TEST] Destino seleccionado: ", controller.current_destination.get("name"))
 	print("[S2-TEST] Duración aplicada: ", int(controller.simulated_travel_seconds), " s")
-	print("[S2-TEST] Costo descontado: 10; saldo restante: ", controller.dobloons_onboard)
+	print("[S2-TEST] Saldo inicial conservado al zarpar: ", controller.dobloons_onboard)
 
-	# Force a catalog event deterministically at the midpoint.
+	# Force a catalog event deterministically at the midpoint. The travel tick
+	# consumption should happen before the event freezes the simulation.
 	var forced_event: Dictionary = controller.event_catalog[0].duplicate(true)
 	forced_event["trigger_chance"] = 1.0
 	controller.event_catalog = [forced_event]
-	controller.travel_elapsed = 29.9
+	controller.travel_elapsed = 49.9
 	controller._process(0.2)
-	if controller.current_state != controller.State.EVENT:
-		printerr("[S2-TEST] ERROR: el evento forzado no llevó al estado EVENT")
+	# A catalog event marked auto_resolve transitions through EVENT and back
+	# to PORT_TRAVEL within the same _process() call. Verify that it triggered
+	# and resolved, rather than requiring EVENT to remain the final state.
+	if not controller.event_triggered_this_trip:
+		printerr("[S2-TEST] ERROR: el evento forzado no se activó")
 		quit(1)
 		return
 	if str(controller._event_data.get("id", "")) != str(forced_event.get("id", "")):
 		printerr("[S2-TEST] ERROR: el evento activo no coincide con el catálogo")
 		quit(1)
 		return
+	if controller.current_state != controller.State.PORT_TRAVEL and controller.current_state != controller.State.EVENT:
+		printerr("[S2-TEST] ERROR: el evento no dejó el viaje en EVENT ni lo reanudó en PORT_TRAVEL")
+		quit(1)
+		return
+	if int(controller.last_consumed_tick) != 10 or int(controller.dobloons_onboard) != 40:
+		printerr("[S2-TEST] ERROR: el combustible no se consumió por intervalos durante los primeros 50 s; se esperaban 10 intervalos y saldo 40")
+		quit(1)
+		return
 	print("[S2-TEST] Evento de catálogo activado: ", controller._event_data.get("id"))
+	print("[S2-TEST] Consumo durante el viaje: 10 doblones en 10 intervalos; saldo ", controller.dobloons_onboard)
 
-	controller._on_event_acknowledged()
+	# The catalog event may auto-resolve during _process(), so it can already
+	# have returned to PORT_TRAVEL before this acknowledgment call.
+	if controller.current_state == controller.State.EVENT:
+		controller._on_event_acknowledged()
 	if controller.current_state != controller.State.PORT_TRAVEL:
-		printerr("[S2-TEST] ERROR: confirmar evento no reanudó el viaje")
+		printerr("[S2-TEST] ERROR: resolver evento no reanudó el viaje")
 		quit(1)
 		return
 	print("[S2-TEST] Confirmar evento reanuda el viaje")
