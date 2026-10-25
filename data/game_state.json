@@ -36,7 +36,12 @@
       "title": "Tormenta",
       "description": "Una tormenta golpea el casco.",
       "trigger_chance": 0.2,
-      "risk_level": "medium"
+      "risk_level": "medium",
+      "auto_resolve": true,
+      "effects": {
+        "hull_damage": 8,
+        "doubloons_delta": 0
+      }
     },
     {
       "id": "wreck_01",
@@ -44,7 +49,12 @@
       "title": "Naufragio",
       "description": "Restos a la deriva.",
       "trigger_chance": 0.1,
-      "risk_level": "low"
+      "risk_level": "low",
+      "auto_resolve": true,
+      "effects": {
+        "hull_damage": 0,
+        "doubloons_delta": 3
+      }
     },
     {
       "id": "combat_01",
@@ -52,7 +62,30 @@
       "title": "Combate",
       "description": "Un barco hostil se acerca.",
       "trigger_chance": 0.1,
-      "risk_level": "high"
+      "risk_level": "high",
+      "auto_resolve": false,
+      "effects": {
+        "hull_damage": 10,
+        "doubloons_delta": -3
+      },
+      "choices": [
+        {
+          "id": "fight",
+          "label": "Enfrentar al enemigo",
+          "effects": {
+            "hull_damage": 5,
+            "doubloons_delta": -2
+          }
+        },
+        {
+          "id": "flee",
+          "label": "Intentar escapar",
+          "effects": {
+            "hull_damage": 0,
+            "doubloons_delta": -1
+          }
+        }
+      ]
     }
   ],
   "boat_types": {

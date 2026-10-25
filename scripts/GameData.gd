@@ -1,5 +1,7 @@
 class_name GameData
 extends RefCounted
+
+const EVENT_SCHEMA_SCRIPT = preload("res://scripts/EventSchema.gd")
 ## Loads and validates the local prototype data. This class does not modify the FSM.
 
 const DEFAULT_PATH := "res://data/game_state.json"
@@ -163,6 +165,11 @@ static func _validate(data: Dictionary) -> bool:
 
 	if not _validate_list(data.events, EVENT_KEYS, "events"):
 		return false
+	for event_data in data.events:
+		var event_schema_error: String = EVENT_SCHEMA_SCRIPT.validate_event(event_data)
+		if not event_schema_error.is_empty():
+			push_error("GameData: %s" % event_schema_error)
+			return false
 	for event_data in data.events:
 		for key in ["type", "title", "description"]:
 			if not _is_nonempty_string(event_data.get(key)):
