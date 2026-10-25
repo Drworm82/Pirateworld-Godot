@@ -198,6 +198,27 @@ func _run_test() -> void:
 	if controller.eta_label != null and controller.eta_label.text.contains("-"):
 		_fail("la ETA se mostró negativa")
 		return
-	print("[S4A-TEST] Segundo viaje, ADRIFT por falta de doblones y ETA no negativa: OK")
-	print("[S4A-TEST] TODAS LAS PRUEBAS DE SPRINT 4A COMPLETADAS")
+	print("[S5-3-TEST] Agotamiento de doblones en una emergencia simulada lleva a ADRIFT sin saldo negativo: OK")
+
+	# Emergency recovery must resume the same trip without resetting its destination.
+	var emergency_destination_id: String = str(controller.current_destination.get("id", ""))
+	var elapsed_before_recovery: float = controller.travel_elapsed
+	controller._on_cta_pressed()
+	if controller.current_state != controller.State.PORT_TRAVEL:
+		_fail("la recuperación de ADRIFT no reanudó el viaje")
+		return
+	if controller.dobloons_onboard != controller.emergency_doubloons:
+		_fail("la recuperación no entregó exactamente el combustible de emergencia")
+		return
+	if str(controller.current_destination.get("id", "")) != emergency_destination_id:
+		_fail("la recuperación perdió el destino activo")
+		return
+	if controller.travel_elapsed >= elapsed_before_recovery:
+		_fail("la recuperación no aplicó el retroceso de cinco segundos previsto")
+		return
+	if controller.dobloons_onboard < 0:
+		_fail("el saldo quedó negativo después de la recuperación")
+		return
+	print("[S5-3-TEST] Recuperación desde ADRIFT repone combustible y reanuda la misma ruta: OK")
+	print("[S5-3-TEST] TODAS LAS PRUEBAS DE REGRESIÓN COMPLETADAS")
 	quit(0)
