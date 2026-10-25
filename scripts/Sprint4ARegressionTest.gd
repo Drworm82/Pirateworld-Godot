@@ -44,7 +44,7 @@ func _run_test() -> void:
 	# Coordinate-based duration and invalid-speed fallback.
 	var port_b: Dictionary = controller._find_destination_by_id("port_b")
 	var expected_distance := Vector2(300.0, 200.0).distance_to(Vector2(600.0, 600.0))
-	var expected_duration := expected_distance / controller._active_boat_speed()
+	var expected_duration: float = expected_distance / float(controller._active_boat_speed())
 	if not is_equal_approx(controller._calculate_travel_duration(port_b), expected_duration):
 		_fail("la duración por coordenadas no coincide con distancia / velocidad del barco activo")
 		return
@@ -80,9 +80,9 @@ func _run_test() -> void:
 	controller.request_state(controller.State.PORT_IDLE, {"test": true})
 	var starting_balance: int = controller.dobloons_onboard
 	var port_a: Dictionary = controller._find_destination_by_id("port_a")
-	var estimated_cost_for_route := controller._estimate_travel_cost(expected_duration)
+	var estimated_cost_for_route: int = int(controller._estimate_travel_cost(expected_duration))
 	controller.dobloons_onboard = estimated_cost_for_route - 1
-	var insufficient_balance := controller.dobloons_onboard
+	var insufficient_balance: int = controller.dobloons_onboard
 	controller.destination_option.select(0)
 	controller._on_destination_confirmed()
 	if controller.current_state != controller.State.PORT_IDLE or controller.dobloons_onboard != insufficient_balance:
