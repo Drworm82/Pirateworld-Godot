@@ -210,7 +210,7 @@ func _process(delta: float) -> void:
 		_log("FUEL_BURN", "Se consumieron doblones durante el viaje", {"burned": burn_amount, "remaining": dobloons_onboard, "elapsed": snappedf(travel_elapsed, 0.1), "consumed_tick": last_consumed_tick})
 		_refresh_ui()
 	if dobloons_onboard <= 0:
-		_log("AUTO_TRIGGER", "Combustible agotado; se fuerza ADRIFT", {"reason": "FUEL_EMPTY"}, true)
+		_log("AUTO_TRIGGER", "Combustible agotado; se fuerza ADRIFT", {"reason": "FUEL_EMPTY"}, false, true)
 		request_state(State.ADRIFT, {"reason": "FUEL_EMPTY"})
 		return
 	if not event_triggered_this_trip and travel_elapsed >= simulated_travel_seconds * 0.5:
@@ -402,7 +402,7 @@ func _on_destination_confirmed() -> void:
 		return
 	var route_distance := _macro_route_distance(destination)
 	if route_distance == 0.0:
-		_log("DESTINATION_REJECTED", "El destino coincide con el puerto de origen", {"origin_id": origin_id, "destination_id": destination.get("id", "")}, true)
+		_log("DESTINATION_REJECTED", "El destino coincide con el puerto de origen", {"origin_id": origin_id, "destination_id": destination.get("id", "")}, false, true)
 		if status_label:
 			status_label.text = "Ya estás en ese puerto"
 		return
@@ -485,7 +485,7 @@ func _state_name(state: State) -> String:
 	return State.keys()[int(state)]
 
 
-func _log(event_type: String, message: String, details: Dictionary = {}, is_error: bool = false) -> void:
+func _log(event_type: String, message: String, details: Dictionary = {}, is_error: bool = false, is_warning: bool = false) -> void:
 	_log_sequence += 1
 	var entry := {
 		"seq": _log_sequence,
@@ -498,6 +498,8 @@ func _log(event_type: String, message: String, details: Dictionary = {}, is_erro
 	var line := "[PWLOG] " + JSON.stringify(entry)
 	if is_error:
 		push_error(line)
+	elif is_warning:
+		push_warning(line)
 	else:
 		print(line)
 
