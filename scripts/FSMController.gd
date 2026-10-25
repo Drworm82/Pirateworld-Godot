@@ -87,6 +87,7 @@ const TRANSITIONS := {
 
 func _ready() -> void:
 	_load_game_data()
+	_configure_debug_panel()
 	if not state_changed.is_connected(_on_fsm_state_changed):
 		state_changed.connect(_on_fsm_state_changed)
 	_log("BOOT", "FSM inicializando", {"scene": str(get_tree().current_scene.scene_file_path) if get_tree().current_scene else "unknown"})
@@ -114,6 +115,13 @@ func _ready() -> void:
 	_refresh_ui()
 	_log("READY", "FSM lista", _snapshot())
 
+
+
+func _configure_debug_panel() -> void:
+	if debug_panel == null:
+		return
+	# El feature "editor" está presente al ejecutar desde el editor, no en builds exportados.
+	debug_panel.visible = OS.has_feature("editor")
 
 
 func _on_fsm_state_changed(_old_state: State, new_state: State, _data: Dictionary) -> void:
