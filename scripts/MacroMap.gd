@@ -73,7 +73,9 @@ func _draw() -> void:
 		var route_end := _position_of(selected_destination)
 		if route_start != route_end:
 			_draw_dashed_route(route_start, route_end, ROUTE_COLOR, 3.0)
-			if int(controller.current_state) in [2, 3, 4]:
+			# Keep the ship visible while travelling, paused, handling an event, or adrift.
+			# State.ADRIFT is enum value 5; the marker remains at the saved route progress.
+			if int(controller.current_state) in [2, 3, 4, 5]:
 				var duration := maxf(0.001, float(controller.simulated_travel_seconds))
 				var progress := clampf(float(controller.travel_elapsed) / duration, 0.0, 1.0)
 				var ship_position := route_start.lerp(route_end, progress)

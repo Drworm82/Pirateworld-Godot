@@ -431,10 +431,20 @@ func _on_cta_pressed() -> void:
 			return
 		State.ADRIFT:
 			dobloons_onboard += emergency_doubloons
-			travel_elapsed = maxf(0.0, travel_elapsed - 5.0)
-			last_consumed_tick = mini(last_consumed_tick, int(floor(travel_elapsed / 5.0)))
-			_log("MOCK_RECOVERY", "Combustible de emergencia simulado; no se mostró anuncio real", {"added_doubloons": emergency_doubloons, "balance": dobloons_onboard})
-			request_state(State.PORT_TRAVEL, {"result": "MOCK_EMERGENCY_FUEL"})
+			# Resume the same voyage from its current progress. Time spent in ADRIFT
+			# is not added to travel_elapsed because _process only advances at sea.
+			# Keep last_consumed_tick so previously charged intervals are not charged again.
+			_last_eta_second = -1
+			current_risk_level = str(_game_data.get("ship", {}).get("risk_level", "low"))
+			_log("MOCK_RECOVERY", "Combustible de emergencia simulado; travesía reanudada desde la posición actual", {
+				"added_doubloons": emergency_doubloons,
+				"balance": dobloons_onboard,
+				"origin_id": origin_id,
+				"destination_id": current_destination.get("id", ""),
+				"travel_elapsed": travel_elapsed,
+				"consumed_tick": last_consumed_tick
+			})
+			request_state(State.PORT_TRAVEL, {"result": "MOCK_EMERGENCY_FUEL", "resumed_at_elapsed": travel_elapsed})
 		State.SUNK:
 			hull_hp = mini(25, hull_max)
 			dobloons_onboard = emergency_doubloons

@@ -198,6 +198,55 @@ func _run_test() -> void:
 	if controller.eta_label != null and controller.eta_label.text.contains("-"):
 		_fail("la ETA se mostró negativa")
 		return
-	print("[S4A-TEST] Segundo viaje, ADRIFT por falta de doblones y ETA no negativa: OK")
-	print("[S4A-TEST] TODAS LAS PRUEBAS DE SPRINT 4A COMPLETADAS")
+	print("[S5-3-TEST] Agotamiento de doblones en una emergencia simulada lleva a ADRIFT sin saldo negativo: OK")
+
+	# ADRIFT recovery grants emergency fuel and resumes the same route in place.
+	# Extend the test route so it cannot complete while consumption is verified.
+	controller.simulated_travel_seconds = maxf(controller.simulated_travel_seconds, 60.0)
+	var emergency_destination_id: String = str(controller.current_destination.get("id", ""))
+	var emergency_origin_id: String = controller.origin_id
+	var elapsed_at_adrift: float = controller.travel_elapsed
+	var consumed_tick_at_adrift: int = controller.last_consumed_tick
+	var balance_at_adrift: int = controller.dobloons_onboard
+	controller._process(15.0)
+	if controller.travel_elapsed != elapsed_at_adrift or controller.last_consumed_tick != consumed_tick_at_adrift or controller.dobloons_onboard != balance_at_adrift:
+		_fail("el tiempo a la deriva avanzó el viaje o alteró el consumo")
+		return
+	controller._on_cta_pressed()
+	if controller.current_state != controller.State.PORT_TRAVEL:
+		_fail("la recuperación de ADRIFT no reanudó el viaje")
+		return
+	if controller.dobloons_onboard != balance_at_adrift + controller.emergency_doubloons:
+		_fail("la recuperación no añadió exactamente el combustible de emergencia")
+		return
+	if str(controller.current_destination.get("id", "")) != emergency_destination_id:
+		_fail("la recuperación perdió el destino activo")
+		return
+	if controller.origin_id != emergency_origin_id:
+		_fail("la recuperación cambió el puerto de origen")
+		return
+	if not is_equal_approx(controller.travel_elapsed, elapsed_at_adrift) or controller.last_consumed_tick != consumed_tick_at_adrift:
+		_fail("la recuperación no conservó el progreso y el contador de consumo")
+		return
+	if controller.dobloons_onboard < 0:
+		_fail("el saldo quedó negativo después de la recuperación")
+		return
+	# The already-consumed interval must not be charged again after resuming.
+	controller.event_triggered_this_trip = true
+	controller._process(0.1)
+	if controller.last_consumed_tick != consumed_tick_at_adrift or controller.dobloons_onboard != balance_at_adrift + controller.emergency_doubloons:
+		_fail("la recuperación generó un cobro duplicado o retroactivo")
+		return
+	# The next five-second boundary should charge exactly one new interval.
+	controller.travel_elapsed = 9.9
+	controller._process(0.1)
+	if controller.last_consumed_tick != 2 or controller.dobloons_onboard != balance_at_adrift + controller.emergency_doubloons - 1:
+		_fail("el siguiente intervalo tras la recuperación no se cobró exactamente una vez")
+		return
+	controller._process(0.1)
+	if controller.last_consumed_tick != 2 or controller.dobloons_onboard != balance_at_adrift + controller.emergency_doubloons - 1:
+		_fail("se volvió a cobrar un intervalo ya consumido tras la recuperación")
+		return
+	print("[S5-3-TEST] ADRIFT conserva progreso y evita cobros durante la deriva o duplicados: OK")
+	print("[S5-3-TEST] TODAS LAS PRUEBAS DE REGRESIÓN COMPLETADAS")
 	quit(0)
