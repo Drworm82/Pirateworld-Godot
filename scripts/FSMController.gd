@@ -116,8 +116,8 @@ func _sync_player_for_state(state: State) -> void:
 		if instance == null:
 			_log("PLAYER_SPAWN_FAILED", "Player.tscn no instancia un CharacterBody2D", {}, true)
 			return
-		world.add_child(instance)
 		instance.position = Vector2(640.0, 360.0)
+		world.add_child(instance)
 		_player = instance
 		_log("PLAYER_SPAWNED", "Jugador instanciado al entrar en PORT_IDLE", {"path": str(_player.get_path()), "position": {"x": 640, "y": 360}})
 		return
