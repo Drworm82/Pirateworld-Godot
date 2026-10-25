@@ -9,7 +9,7 @@ const ORIGIN_COLOR := Color("#8ee3b2")
 const DESTINATION_COLOR := Color("#ffd166")
 const SHIP_COLOR := Color("#fff3c4")
 
-@onready var controller: Node = get_node_or_null("../FSMController")
+@onready var controller: Variant = get_node_or_null("../FSMController")
 
 
 func _process(_delta: float) -> void:
