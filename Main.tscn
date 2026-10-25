@@ -159,3 +159,8 @@ layout_mode = 2
 title = "Evento de altamar"
 dialog_text = "El Vigía informa de una situación inesperada."
 ok_button_text = "Continuar"
+
+[node name="EventChoiceOption" type="OptionButton" parent="UI/EventDialog"]
+custom_minimum_size = Vector2(360, 36)
+layout_mode = 2
+visible = false
