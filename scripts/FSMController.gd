@@ -169,15 +169,22 @@ func _populate_destination_options() -> void:
 		return
 	destination_option.clear()
 	for destination in destination_catalog:
+		var destination_id := str(destination.get("id", ""))
+		if destination_id == origin_id:
+			continue
 		destination_option.add_item("%s · %ds · %d 🪙" % [
-			str(destination.get("name", destination.get("id", "Destino"))),
+			str(destination.get("name", destination_id if not destination_id.is_empty() else "Destino")),
 			int(destination.get("travel_seconds", simulated_travel_seconds)),
 			int(destination.get("cost", 0))
 		])
-		destination_option.set_item_metadata(destination_option.item_count - 1, str(destination.get("id", "")))
+		destination_option.set_item_metadata(destination_option.item_count - 1, destination_id)
 	if destination_option.item_count > 0:
 		destination_option.select(0)
-		_log("DESTINATIONS_LOADED", "Selector de destinos poblado", {"count": destination_option.item_count, "selected_id": _selected_destination_id()})
+		_log("DESTINATIONS_LOADED", "Selector de destinos poblado sin el puerto de origen", {"count": destination_option.item_count, "selected_id": _selected_destination_id(), "origin_id": origin_id})
+	else:
+		_log("DESTINATIONS_EMPTY", "No hay destinos distintos del puerto de origen", {"origin_id": origin_id}, false, true)
+		if destination_dialog:
+			destination_dialog.dialog_text = "No hay otros puertos disponibles."
 
 
 func _selected_destination_id() -> String:
