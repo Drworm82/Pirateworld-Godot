@@ -48,6 +48,7 @@ var origin_id: String = ""
 var _last_eta_second: int = -1
 var event_triggered_this_trip: bool = false
 var current_destination: Dictionary = {}
+var map_destination_selected: bool = false
 var destination_catalog: Array = []
 var event_catalog: Array = []
 var current_risk_level: String = "low"
@@ -168,6 +169,7 @@ func _populate_destination_options() -> void:
 		_log("MISSING_NODE", "DestinationOption no encontrado; no se puede mostrar el selector", {}, true)
 		return
 	destination_option.clear()
+	map_destination_selected = false
 	for destination in destination_catalog:
 		var destination_id := str(destination.get("id", ""))
 		if destination_id == origin_id:
@@ -218,10 +220,12 @@ func select_destination_from_map(destination_id: String) -> bool:
 	for index in range(destination_option.item_count):
 		if str(destination_option.get_item_metadata(index)) == destination_id:
 			destination_option.select(index)
+			map_destination_selected = true
 			_log("MAP_DESTINATION_SELECTED", "Destino seleccionado directamente en el mapa", {
 				"destination_id": destination_id,
 				"name": _find_destination_by_id(destination_id).get("name", destination_id)
 			})
+			_refresh_ui()
 			return true
 	_log("MAP_SELECTION_FAILED", "El puerto no está disponible como destino", {"destination_id": destination_id}, false, true)
 	return false
@@ -368,7 +372,11 @@ func _on_cta_pressed() -> void:
 		State.FIRST_TIME_GPS:
 			request_state(State.PORT_IDLE, {"setup": "LOCAL_GPS_MOCK"})
 		State.PORT_IDLE:
-			if destination_dialog:
+			if map_destination_selected:
+				map_destination_selected = false
+				_log("MAP_DESTINATION_CONFIRMED", "Confirmando destino seleccionado desde el mapa", {"destination_id": _selected_destination_id()})
+				_on_destination_confirmed()
+			elif destination_dialog:
 				destination_dialog.popup_centered()
 				_log("DIALOG_SHOWN", "DestinationDialog abierto", {"visible": destination_dialog.visible, "title": destination_dialog.title})
 			else:
@@ -432,6 +440,7 @@ func _calculate_travel_duration(destination: Dictionary) -> float:
 
 func _on_destination_confirmed() -> void:
 	var destination := _selected_destination()
+	map_destination_selected = false
 	if destination.is_empty():
 		_log("DESTINATION_REJECTED", "No hay un destino válido seleccionado", {"selected_id": _selected_destination_id()}, true)
 		return
