@@ -99,6 +99,26 @@ static func _validate(data: Dictionary) -> bool:
 		push_error("GameData: ship.speed debe ser numérico cuando está presente")
 		return false
 
+	# Optional boat-class configuration preserves compatibility with older S2 data.
+	if ship.has("boat_type") or data.has("boat_types"):
+		if not ship.has("boat_type") or typeof(ship.boat_type) != TYPE_STRING or str(ship.boat_type).is_empty():
+			push_error("GameData: ship.boat_type debe identificar una clase de barco")
+			return false
+		if not data.has("boat_types") or typeof(data.boat_types) != TYPE_DICTIONARY or data.boat_types.is_empty():
+			push_error("GameData: boat_types debe ser un objeto no vacío")
+			return false
+		if not data.boat_types.has(ship.boat_type):
+			push_error("GameData: ship.boat_type no existe en boat_types")
+			return false
+		for boat_id in data.boat_types:
+			var boat: Variant = data.boat_types[boat_id]
+			if typeof(boat) != TYPE_DICTIONARY or not boat.has("name") or not _is_nonempty_string(boat.name):
+				push_error("GameData: cada clase de barco necesita un name no vacío")
+				return false
+			if not boat.has("speed") or (typeof(boat.speed) != TYPE_INT and typeof(boat.speed) != TYPE_FLOAT) or float(boat.speed) <= 0.0:
+				push_error("GameData: la velocidad de cada clase de barco debe ser numérica y mayor que cero")
+				return false
+
 	if not _validate_list(data.destinations, DEST_KEYS, "destinations"):
 		return false
 	if data.has("origin_id"):

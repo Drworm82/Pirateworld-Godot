@@ -27,6 +27,7 @@ enum State {
 @onready var risk_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/RiskLabel") as Label
 @onready var destination_dialog: ConfirmationDialog = get_node_or_null("../UI/DestinationDialog") as ConfirmationDialog
 @onready var destination_option: OptionButton = get_node_or_null("../UI/DestinationDialog/DestinationOption") as OptionButton
+@onready var destination_help: Label = get_node_or_null("../UI/DestinationDialog/DestinationHelp") as Label
 @onready var event_dialog: ConfirmationDialog = get_node_or_null("../UI/EventDialog") as ConfirmationDialog
 @onready var debug_panel: Control = get_node_or_null("../UI/DebugPanel") as Control
 @onready var force_event_button: Button = get_node_or_null("../UI/DebugPanel/DebugVBox/BtnForceEvent") as Button
@@ -92,7 +93,9 @@ func _ready() -> void:
 			destination_dialog.confirmed.connect(_on_destination_confirmed)
 		if not destination_dialog.canceled.is_connected(_on_destination_dialog_canceled):
 			destination_dialog.canceled.connect(_on_destination_dialog_canceled)
-		_log("SIGNAL_CONNECTED", "DestinationDialog.confirmed conectado")
+		if destination_option and not destination_option.item_selected.is_connected(_on_destination_option_selected):
+			destination_option.item_selected.connect(_on_destination_option_selected)
+		_log("SIGNAL_CONNECTED", "DestinationDialog y selector conectados")
 	else:
 		_log("MISSING_NODE", "DestinationDialog no encontrado", {}, true)
 	if event_dialog:
@@ -174,16 +177,15 @@ func _populate_destination_options() -> void:
 		var destination_id := str(destination.get("id", ""))
 		if destination_id == origin_id:
 			continue
-		destination_option.add_item("%s · %ds · %d 🪙" % [
-			str(destination.get("name", destination_id if not destination_id.is_empty() else "Destino")),
-			int(destination.get("travel_seconds", simulated_travel_seconds)),
-			int(destination.get("cost", 0))
-		])
+		destination_option.add_item(str(destination.get("name", destination_id if not destination_id.is_empty() else "Destino")))
 		destination_option.set_item_metadata(destination_option.item_count - 1, destination_id)
 	if destination_option.item_count > 0:
 		destination_option.select(0)
+		_update_destination_help()
 		_log("DESTINATIONS_LOADED", "Selector de destinos poblado sin el puerto de origen", {"count": destination_option.item_count, "selected_id": _selected_destination_id(), "origin_id": origin_id})
 	else:
+		if destination_help:
+			destination_help.text = "No hay otros puertos disponibles."
 		_log("DESTINATIONS_EMPTY", "No hay destinos distintos del puerto de origen", {"origin_id": origin_id}, false, true)
 		if destination_dialog:
 			destination_dialog.dialog_text = "No hay otros puertos disponibles."
@@ -201,6 +203,35 @@ func _selected_destination() -> Dictionary:
 		if str(destination.get("id", "")) == selected_id:
 			return destination
 	return {}
+
+
+func _on_destination_option_selected(_index: int) -> void:
+	_update_destination_help()
+
+
+func _update_destination_help() -> void:
+	if destination_help == null:
+		return
+	var destination := _selected_destination()
+	if destination.is_empty():
+		destination_help.text = "Selecciona un destino disponible."
+		return
+	var duration := _calculate_travel_duration(destination)
+	var estimated_cost := _estimate_travel_cost(duration)
+	destination_help.text = "Duración estimada: %s · Costo estimado: %d doblones" % [_format_duration(duration), estimated_cost]
+
+
+func _format_duration(duration: float) -> String:
+	var seconds := maxi(0, int(ceil(duration)))
+	var minutes := int(seconds / 60)
+	var remaining_seconds := seconds % 60
+	if minutes > 0:
+		return "%d min %02d s" % [minutes, remaining_seconds]
+	return "%d s" % seconds
+
+
+func _estimate_travel_cost(duration: float) -> int:
+	return maxi(0, int(ceil(maxf(0.0, duration) / 5.0)))
 
 
 ## Called by MacroMap when a port marker is clicked.
@@ -246,7 +277,7 @@ func _process(delta: float) -> void:
 		dobloons_onboard = maxi(0, dobloons_onboard - burn_amount)
 		_log("FUEL_BURN", "Se consumieron doblones durante el viaje", {"burned": burn_amount, "remaining": dobloons_onboard, "elapsed": snappedf(travel_elapsed, 0.1), "consumed_tick": last_consumed_tick})
 		_refresh_ui()
-	if dobloons_onboard <= 0:
+	if dobloons_onboard <= 0 and travel_elapsed < simulated_travel_seconds:
 		_log("AUTO_TRIGGER", "Combustible agotado; se fuerza ADRIFT", {"reason": "FUEL_EMPTY"}, false, true)
 		request_state(State.ADRIFT, {"reason": "FUEL_EMPTY"})
 		return
@@ -261,6 +292,15 @@ func _process(delta: float) -> void:
 			return
 		_log("EVENT_ROLL_EMPTY", "No se activó ningún evento en este viaje", {"elapsed": snappedf(travel_elapsed, 0.1)})
 	if travel_elapsed >= simulated_travel_seconds:
+		# Charge the final partial five-second interval so actual trip consumption
+		# matches ceil(duration / 5), including routes that end between ticks.
+		var required_ticks := _estimate_travel_cost(simulated_travel_seconds)
+		if last_consumed_tick < required_ticks:
+			var final_burn := required_ticks - last_consumed_tick
+			last_consumed_tick = required_ticks
+			dobloons_onboard = maxi(0, dobloons_onboard - final_burn)
+			_log("FUEL_BURN", "Se consumió el intervalo final de navegación", {"burned": final_burn, "remaining": dobloons_onboard, "consumed_tick": last_consumed_tick})
+			_refresh_ui()
 		var completed_elapsed := snappedf(travel_elapsed, 0.1)
 		var completed_destination := current_destination.duplicate(true)
 		if not str(completed_destination.get("id", "")).is_empty():
@@ -428,13 +468,24 @@ func _macro_route_distance(destination: Dictionary) -> float:
 	return origin_position.distance_to(destination_position)
 
 
+func _active_boat_speed() -> float:
+	var ship: Dictionary = _game_data.get("ship", {})
+	var boat_type := str(ship.get("boat_type", ""))
+	var boat_types: Dictionary = _game_data.get("boat_types", {})
+	if not boat_type.is_empty() and boat_types.has(boat_type):
+		var configured_speed := float(boat_types[boat_type].get("speed", 0.0))
+		if configured_speed > 0.0:
+			return configured_speed
+	return float(ship.get("speed", 0.0))
+
+
 func _calculate_travel_duration(destination: Dictionary) -> float:
 	var distance := _macro_route_distance(destination)
-	var speed_value: Variant = _game_data.get("ship", {}).get("speed", 0.0)
-	if distance >= 0.0 and float(speed_value) > 0.0:
+	var speed_value := _active_boat_speed()
+	if distance >= 0.0 and speed_value > 0.0:
 		if distance <= 0.0:
 			return 0.0
-		return maxf(0.001, snappedf(distance / float(speed_value), 0.001))
+		return maxf(0.001, snappedf(distance / speed_value, 0.001))
 	return float(destination.get("travel_seconds", simulated_travel_seconds))
 
 
@@ -450,15 +501,17 @@ func _on_destination_confirmed() -> void:
 		if status_label:
 			status_label.text = "Ya estás en ese puerto"
 		return
-	var cost := int(destination.get("cost", 0))
-	if dobloons_onboard < cost:
-		_log("DESTINATION_REJECTED", "No hay doblones suficientes para zarpar", {"destination_id": destination.id, "cost": cost, "balance": dobloons_onboard}, true)
+	var duration := maxf(0.0, _calculate_travel_duration(destination))
+	var estimated_cost := _estimate_travel_cost(duration)
+	if dobloons_onboard < estimated_cost:
+		_log("DESTINATION_REJECTED", "No hay doblones suficientes para completar la ruta estimada", {"destination_id": destination.id, "estimated_cost": estimated_cost, "balance": dobloons_onboard, "duration_seconds": duration}, false, true)
 		if status_label:
-			status_label.text = "Doblones insuficientes para " + str(destination.get("name", "destino"))
+			status_label.text = "Necesitas %d doblones; tienes %d" % [estimated_cost, dobloons_onboard]
+		if destination_help:
+			destination_help.text = "Saldo insuficiente: necesitas %d y tienes %d doblones." % [estimated_cost, dobloons_onboard]
 		return
-	dobloons_onboard -= cost
 	current_destination = destination.duplicate(true)
-	simulated_travel_seconds = maxf(0.0, _calculate_travel_duration(destination))
+	simulated_travel_seconds = duration
 	travel_elapsed = 0.0
 	last_consumed_tick = 0
 	_last_eta_second = -1
@@ -470,10 +523,10 @@ func _on_destination_confirmed() -> void:
 		"travel_seconds": simulated_travel_seconds,
 		"origin_id": origin_id,
 		"route_distance": route_distance,
-		"cost": cost,
+		"estimated_cost": estimated_cost,
 		"remaining_doubloons": dobloons_onboard
 	})
-	request_state(State.PORT_TRAVEL, {"destination": current_destination.get("id", ""), "cost": cost})
+	request_state(State.PORT_TRAVEL, {"destination": current_destination.get("id", ""), "estimated_cost": estimated_cost})
 
 
 func _on_destination_dialog_canceled() -> void:
