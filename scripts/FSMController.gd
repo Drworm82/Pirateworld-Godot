@@ -1,13 +1,11 @@
 class_name FSMController
 extends Node
 
-const PLAYER_SCENE: PackedScene = preload("res://Player.tscn")
 const EVENT_EFFECTS_SCRIPT = preload("res://scripts/EventEffects.gd")
 
 ## Local prototype FSM. Economic effects are mock data only; the server will own them later.
 signal state_changed(old_state: State, new_state: State, data: Dictionary)
 signal destination_requested
-signal recovery_requested
 
 enum State {
 	FIRST_TIME_GPS,
@@ -19,7 +17,7 @@ enum State {
 	SUNK
 }
 
-@onready var world: Node2D = get_node_or_null("../World") as Node2D
+@onready var character_respawn_controller: Node = get_node_or_null("../CharacterRespawnController")
 @onready var cta_button: Button = get_node_or_null("../UI/BottomNav/BottomHBox/CenterCTA") as Button
 @onready var status_label: Label = get_node_or_null("../UI/TopBar/TopVBox/StatusLabel") as Label
 @onready var hull_label: Label = get_node_or_null("../UI/TopBar/TopVBox/ShipStats/HullLabel") as Label
@@ -60,7 +58,6 @@ var _event_data: Dictionary = {}
 var _event_effects_applied: bool = false
 var _log_sequence: int = 0
 var _game_data: Dictionary = {}
-var _player: CharacterBody2D
 var trip_start_doubloons: int = 0
 var trip_start_hull_hp: int = 100
 
@@ -71,7 +68,7 @@ const CTA := {
 	State.PAUSED_AT_SEA: {"text": "▶ REANUDAR VIAJE", "disabled": false},
 	State.EVENT: {"text": "⚠ EN EVENTO", "disabled": true},
 	State.ADRIFT: {"text": "⚓ DERIVA: VER ANUNCIO (+5 🪙)", "disabled": false},
-	State.SUNK: {"text": "💀 REPARAR BARCO Y VOLVER A PUERTO", "disabled": false}
+	State.SUNK: {"text": "💀 BARCO HUNDIDO — REPARACIÓN EN ASTILLERO", "disabled": true}
 }
 
 const TRANSITIONS := {
@@ -81,7 +78,7 @@ const TRANSITIONS := {
 	State.PAUSED_AT_SEA: [State.PORT_TRAVEL, State.EVENT, State.ADRIFT, State.SUNK],
 	State.EVENT: [State.PORT_TRAVEL, State.PAUSED_AT_SEA, State.ADRIFT, State.SUNK, State.PORT_IDLE],
 	State.ADRIFT: [State.PORT_IDLE, State.PORT_TRAVEL, State.EVENT, State.SUNK],
-	State.SUNK: [State.PORT_IDLE]
+	State.SUNK: []
 }
 
 
@@ -125,30 +122,14 @@ func _configure_debug_panel() -> void:
 
 
 func _on_fsm_state_changed(_old_state: State, new_state: State, _data: Dictionary) -> void:
-	_sync_player_for_state(new_state)
-
-
-func _sync_player_for_state(state: State) -> void:
-	if state == State.PORT_IDLE:
-		if is_instance_valid(_player):
-			return
-		if world == null:
-			_log("PLAYER_SPAWN_FAILED", "No se encontró World para instanciar al jugador", {}, true)
-			return
-		var instance := PLAYER_SCENE.instantiate() as CharacterBody2D
-		if instance == null:
-			_log("PLAYER_SPAWN_FAILED", "Player.tscn no instancia un CharacterBody2D", {}, true)
-			return
-		instance.position = Vector2(640.0, 360.0)
-		world.add_child(instance)
-		_player = instance
-		_log("PLAYER_SPAWNED", "Jugador instanciado al entrar en PORT_IDLE", {"path": str(_player.get_path()), "position": {"x": 640, "y": 360}})
+	if character_respawn_controller == null:
+		_log("CHARACTER_CONTROLLER_MISSING", "No se encontró CharacterRespawnController", {}, true)
 		return
-
-	if is_instance_valid(_player):
-		_player.queue_free()
-		_player = null
-		_log("PLAYER_DESPAWNED", "Jugador retirado al salir de PORT_IDLE", {"state": _state_name(state)})
+	if new_state == State.PORT_IDLE:
+		character_respawn_controller.call("ensure_player_spawned")
+	elif new_state == State.SUNK:
+		# Respawn del personaje sin reparar ni cambiar el estado del barco.
+		character_respawn_controller.call("respawn_player")
 
 
 func _load_game_data() -> void:
@@ -528,16 +509,8 @@ func _on_cta_pressed() -> void:
 			})
 			request_state(State.PORT_TRAVEL, {"result": "MOCK_EMERGENCY_FUEL", "resumed_at_elapsed": travel_elapsed})
 		State.SUNK:
-			hull_hp = mini(25, hull_max)
-			dobloons_onboard = emergency_doubloons
-			travel_elapsed = 0.0
-			_last_eta_second = -1
-			event_triggered_this_trip = false
-			current_destination = {}
-			current_risk_level = "low"
-			_log("MOCK_RECOVERY", "Recuperación simulada del barco", {"hull_hp": hull_hp, "doubloons": dobloons_onboard})
-			request_state(State.PORT_IDLE, {"result": "MOCK_RECOVERY"})
-			recovery_requested.emit()
+			_log("CTA_IGNORED", "El barco hundido requiere reparación explícita en un astillero")
+			return
 	_log("CTA_HANDLED", "CTA procesado", _snapshot())
 
 
