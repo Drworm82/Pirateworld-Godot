@@ -1,6 +1,10 @@
 extends Node2D
 
 const WORLD_SIZE := Vector2(1920.0, 1280.0)
+const VIEW_RPG := 0
+const VIEW_GPS := 1
+const VIEW_ATLAS := 2
+var current_view: int = VIEW_RPG
 const TREE_POSITIONS: Array[Vector2] = [
 	Vector2(420, 360), Vector2(480, 400), Vector2(540, 345),
 	Vector2(720, 560), Vector2(780, 610), Vector2(840, 560),
@@ -29,6 +33,13 @@ func _ready() -> void:
 
 
 func _draw() -> void:
+	if current_view == VIEW_GPS:
+		_draw_gps_map()
+		return
+	if current_view == VIEW_ATLAS:
+		_draw_world_atlas()
+		return
+
 	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#173f54"))
 
 	var island := PackedVector2Array([
@@ -94,25 +105,69 @@ func _on_view_selected(index: int) -> void:
 	_apply_view_mode(index)
 
 
+func _draw_gps_map() -> void:
+	# Simplified island-scale representation: full coastline and player marker.
+	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#0a3040"))
+	var coastline := PackedVector2Array([
+		Vector2(210, 390), Vector2(280, 260), Vector2(470, 190), Vector2(700, 155),
+		Vector2(930, 190), Vector2(1110, 150), Vector2(1370, 210), Vector2(1590, 330),
+		Vector2(1730, 500), Vector2(1690, 710), Vector2(1760, 870), Vector2(1610, 1040),
+		Vector2(1380, 1110), Vector2(1130, 1080), Vector2(900, 1150), Vector2(660, 1100),
+		Vector2(470, 1120), Vector2(300, 980), Vector2(190, 780), Vector2(150, 590)
+	])
+	draw_colored_polygon(coastline, Color("#d8c18a"))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(250, 410), Vector2(320, 300), Vector2(490, 235), Vector2(700, 205),
+		Vector2(930, 235), Vector2(1110, 200), Vector2(1350, 250), Vector2(1550, 365),
+		Vector2(1680, 510), Vector2(1645, 700), Vector2(1710, 860), Vector2(1580, 995),
+		Vector2(1370, 1060), Vector2(1130, 1035), Vector2(900, 1100), Vector2(680, 1055),
+		Vector2(485, 1070), Vector2(330, 950), Vector2(225, 765), Vector2(190, 590)
+	]), Color("#5c9b65"))
+	for point in TREE_POSITIONS:
+		draw_circle(point, 8.0, Color("#2e6848"))
+	draw_circle(player.global_position, 13.0, Color("#f2d28b"))
+	draw_circle(player.global_position, 6.0, Color("#e95d4f"))
+
+
+func _draw_world_atlas() -> void:
+	# World scale: the home island is a point, with surrounding explored land and fog.
+	draw_rect(Rect2(Vector2.ZERO, WORLD_SIZE), Color("#071e2b"))
+	for patch in [Rect2(110, 90, 360, 250), Rect2(620, 180, 300, 210), Rect2(1120, 80, 470, 260), Rect2(260, 790, 520, 300), Rect2(1040, 760, 430, 260)]:
+		draw_rect(patch, Color("#102f3a"))
+	for island_point in [Vector2(270, 210), Vector2(780, 290), Vector2(1350, 200), Vector2(520, 920), Vector2(1260, 880)]:
+		draw_circle(island_point, 8.0, Color("#5c9b65"))
+	# Current/home island marker; no detailed coastline at this scale.
+	draw_circle(Vector2(960, 640), 11.0, Color("#f2d28b"))
+	draw_circle(Vector2(960, 640), 5.0, Color("#e95d4f"))
+	# Undiscovered regions remain obscured by fog of war.
+	for fog in [Rect2(0, 0, 500, 150), Rect2(500, 0, 360, 110), Rect2(1450, 300, 470, 380), Rect2(0, 800, 240, 480), Rect2(800, 1050, 600, 230)]:
+		draw_rect(fog, Color(0.015, 0.045, 0.07, 0.88))
+
+
 func _apply_view_mode(index: int) -> void:
+	current_view = clampi(index, VIEW_RPG, VIEW_ATLAS)
+	queue_redraw()
 	var camera := player.get_node_or_null("Camera2D") as Camera2D
 	if camera == null:
 		return
 	match index:
 		0:
 			camera.zoom = Vector2(1.6, 1.6)
+			camera.position = Vector2.ZERO
 			status_label.text = "Vista RPG · Mover: WASD o flechas · Zoom: rueda"
 			primary_action.text = "VISTA RPG"
 			primary_action.disabled = true
 			player.visible = true
 		1:
 			camera.zoom = Vector2(0.75, 0.75)
+			camera.position = Vector2.ZERO
 			status_label.text = "Vista GPS / Isla · Explora la isla · Zoom: rueda"
 			primary_action.text = "VISTA GPS"
 			primary_action.disabled = true
 			player.visible = true
 		2:
-			camera.zoom = Vector2(0.35, 0.35)
+			camera.zoom = Vector2(0.75, 0.75)
+			camera.position = Vector2.ZERO
 			status_label.text = "Atlas / Mundo · Vista general · Zoom: rueda"
 			primary_action.text = "VISTA MUNDO"
 			primary_action.disabled = true
