@@ -23,8 +23,8 @@ func _ready() -> void:
 	camera.enabled = true
 	# Close local framing inspired by classic top-down SNES/GBA RPGs.
 	camera.zoom = Vector2(1.6, 1.6)
-	# Keep the player slightly below center so the shared top bar does not dominate the view.
-	camera.offset = Vector2(0.0, -28.0)
+	# Shift the camera target slightly down so the player sits above the visual center beneath the shared top bar.
+	camera.offset = Vector2(0.0, 28.0)
 	camera.limit_left = 0
 	camera.limit_top = 0
 	camera.limit_right = 1920
