@@ -1,0 +1,31 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/RPGView.gd" id="1_view"]
+[ext_resource type="PackedScene" path="res://RPGPlayer.tscn" id="2_player"]
+
+[node name="RPGView" type="Node2D"]
+script = ExtResource("1_view")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector2(960, 640)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Title" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 420.0
+offset_bottom = 56.0
+theme_override_colors/font_color = Color(0.95, 0.97, 0.91, 1)
+theme_override_font_sizes/font_size = 24
+text = "PIRATEWORLD · VISTA RPG"
+
+[node name="Instructions" type="Label" parent="HUD"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -52.0
+offset_right = 560.0
+offset_bottom = -20.0
+theme_override_colors/font_color = Color(0.95, 0.97, 0.91, 1)
+text = "Mover: WASD o flechas  ·  Prototipo de isla"
