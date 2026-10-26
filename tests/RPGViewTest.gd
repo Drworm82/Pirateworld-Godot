@@ -24,7 +24,8 @@ func _run_test() -> void:
 		_expect(player.get_node_or_null("CollisionShape2D") is CollisionShape2D, "el personaje tiene colisión")
 		_expect(player.get_node_or_null("Camera2D") is Camera2D, "el personaje tiene cámara")
 		var camera := player.get_node_or_null("Camera2D") as Camera2D
-		_expect(camera.zoom.x >= 2.0 and camera.zoom.y >= 2.0, "la cámara encuadra de cerca el terreno local")
+		_expect(camera.zoom.x >= 1.5 and camera.zoom.y >= 1.5 and camera.zoom.x <= 1.8 and camera.zoom.y <= 1.8, "la cámara muestra más terreno sin perder el encuadre local")
+		_expect(camera.offset.y == -28.0, "la cámara compensa la barra superior del HUD")
 		var animated_sprite := player.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 		_expect(animated_sprite != null, "el personaje usa un sprite animado real")
 		if animated_sprite != null and animated_sprite.sprite_frames != null:
