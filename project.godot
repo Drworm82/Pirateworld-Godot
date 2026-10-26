@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="PirateWorld"
-run/main_scene="res://Main.tscn"
+run/main_scene="res://RPGView.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 
