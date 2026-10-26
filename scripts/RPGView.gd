@@ -10,11 +10,18 @@ const TREE_POSITIONS: Array[Vector2] = [
 ]
 
 @onready var player: CharacterBody2D = $Player
+@onready var status_label: Label = $UI/TopBar/TopVBox/StatusLabel
+@onready var primary_action: Button = $UI/BottomNav/BottomHBox/CenterCTA
+@onready var debug_panel: Control = $UI/DebugPanel
 
 
 func _ready() -> void:
 	_build_tree_collisions()
 	player.global_position = Vector2(960.0, 640.0)
+	status_label.text = "Vista RPG · Mover: WASD o flechas"
+	primary_action.text = "VISTA RPG"
+	primary_action.disabled = true
+	debug_panel.visible = false
 	queue_redraw()
 
 
