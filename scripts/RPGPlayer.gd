@@ -63,7 +63,7 @@ func _create_character_animations() -> void:
 	var frames := SpriteFrames.new()
 	frames.remove_animation("default")
 	for direction in DIRECTION_ROWS:
-		var animation_name := "walk_" + direction
+		var animation_name: String = "walk_" + str(direction)
 		frames.add_animation(animation_name)
 		frames.set_animation_speed(animation_name, 8.0)
 		frames.set_animation_loop(animation_name, true)
