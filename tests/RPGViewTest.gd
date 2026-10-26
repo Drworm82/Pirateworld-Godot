@@ -25,6 +25,13 @@ func _run_test() -> void:
 		_expect(player.get_node_or_null("Camera2D") is Camera2D, "el personaje tiene cámara")
 		var camera := player.get_node_or_null("Camera2D") as Camera2D
 		_expect(camera.zoom.x >= 2.0 and camera.zoom.y >= 2.0, "la cámara encuadra de cerca el terreno local")
+		var animated_sprite := player.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+		_expect(animated_sprite != null, "el personaje usa un sprite animado real")
+		if animated_sprite != null and animated_sprite.sprite_frames != null:
+			_expect(animated_sprite.sprite_frames.has_animation("walk_down"), "hay animación para caminar hacia abajo")
+			_expect(animated_sprite.sprite_frames.has_animation("walk_up"), "hay animación para caminar hacia arriba")
+			_expect(animated_sprite.sprite_frames.has_animation("walk_left"), "hay animación para caminar a la izquierda")
+			_expect(animated_sprite.sprite_frames.has_animation("walk_right"), "hay animación para caminar a la derecha")
 		_expect(player.global_position == Vector2(960.0, 640.0), "el personaje aparece en el centro de la isla")
 
 	var obstacles := 0
