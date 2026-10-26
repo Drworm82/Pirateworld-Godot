@@ -1,0 +1,152 @@
+[gd_scene load_steps=1 format=3]
+
+[node name="AutoNavHUD" type="CanvasLayer"]
+
+[node name="TopBar" type="PanelContainer" parent="."]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 104.0
+grow_horizontal = 2
+
+[node name="TopVBox" type="VBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="HeaderHBox" type="HBoxContainer" parent="TopBar/TopVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MenuButton" type="Button" parent="TopBar/TopVBox/HeaderHBox"]
+custom_minimum_size = Vector2(48, 42)
+layout_mode = 2
+text = "☰"
+
+[node name="TitleLabel" type="Label" parent="TopBar/TopVBox/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "PIRATEWORLD"
+vertical_alignment = 1
+
+[node name="WorkButton" type="Button" parent="TopBar/TopVBox/HeaderHBox"]
+layout_mode = 2
+text = "⚒ Trabajar"
+
+[node name="SettingsButton" type="Button" parent="TopBar/TopVBox/HeaderHBox"]
+layout_mode = 2
+text = "⚙"
+
+[node name="StatusLabel" type="Label" parent="TopBar/TopVBox"]
+layout_mode = 2
+text = "Estado: FIRST_TIME_GPS"
+
+[node name="ShipStats" type="HBoxContainer" parent="TopBar/TopVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HullLabel" type="Label" parent="TopBar/TopVBox/ShipStats"]
+layout_mode = 2
+text = "Casco 100/100"
+
+[node name="DoubloonsLabel" type="Label" parent="TopBar/TopVBox/ShipStats"]
+layout_mode = 2
+text = "🪙 20"
+
+[node name="EtaLabel" type="Label" parent="TopBar/TopVBox/ShipStats"]
+layout_mode = 2
+text = "ETA —"
+
+[node name="RiskLabel" type="Label" parent="TopBar/TopVBox/ShipStats"]
+layout_mode = 2
+text = "Riesgo: BAJO"
+
+[node name="BottomNav" type="PanelContainer" parent="."]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -84.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="BottomHBox" type="HBoxContainer" parent="BottomNav"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InventoryButton" type="Button" parent="BottomNav/BottomHBox"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "🎒 Inventario"
+
+[node name="CenterCTA" type="Button" parent="BottomNav/BottomHBox"]
+custom_minimum_size = Vector2(150, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "⚓ CONFIGURAR GPS"
+
+[node name="AtlasButton" type="Button" parent="BottomNav/BottomHBox"]
+custom_minimum_size = Vector2(72, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "📜 Atlas"
+
+[node name="DebugPanel" type="PanelContainer" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -205.0
+offset_top = 125.0
+offset_right = -8.0
+offset_bottom = 300.0
+grow_horizontal = 0
+
+[node name="DebugVBox" type="VBoxContainer" parent="DebugPanel"]
+layout_mode = 2
+
+[node name="DebugTitle" type="Label" parent="DebugPanel/DebugVBox"]
+layout_mode = 2
+text = "DEBUG FSM"
+
+[node name="BtnForceEvent" type="Button" parent="DebugPanel/DebugVBox"]
+layout_mode = 2
+text = "Forzar EVENT"
+
+[node name="BtnForceAdrift" type="Button" parent="DebugPanel/DebugVBox"]
+layout_mode = 2
+text = "Forzar ADRIFT"
+
+[node name="BtnForceSunk" type="Button" parent="DebugPanel/DebugVBox"]
+layout_mode = 2
+text = "Forzar SUNK"
+
+[node name="DestinationDialog" type="ConfirmationDialog" parent="."]
+title = "Seleccionar destino"
+size = Vector2i(500, 160)
+ok_button_text = "Zarpar"
+
+[node name="DestinationHelp" type="Label" parent="DestinationDialog"]
+custom_minimum_size = Vector2(440, 36)
+size_flags_vertical = 0
+layout_mode = 2
+autowrap_mode = 2
+text = "Duración y costo estimados; los doblones se consumen durante el viaje."
+
+[node name="DestinationOption" type="OptionButton" parent="DestinationDialog"]
+custom_minimum_size = Vector2(360, 36)
+size_flags_horizontal = 3
+size_flags_vertical = 0
+layout_mode = 2
+
+[node name="EventDialog" type="ConfirmationDialog" parent="."]
+title = "Evento de altamar"
+dialog_text = "El Vigía informa de una situación inesperada."
+ok_button_text = "Continuar"
+
+[node name="EventChoiceOption" type="OptionButton" parent="EventDialog"]
+custom_minimum_size = Vector2(360, 36)
+layout_mode = 2
+visible = false
+
+[node name="TripSummaryDialog" type="AcceptDialog" parent="."]
+title = "Resumen del viaje"
+dialog_text = "Resumen de la travesía."
