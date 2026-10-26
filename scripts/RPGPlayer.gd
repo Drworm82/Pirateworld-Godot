@@ -1,4 +1,3 @@
-class_name RPGPlayer
 extends CharacterBody2D
 
 @export var speed: float = 150.0
