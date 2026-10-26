@@ -13,6 +13,7 @@ const TREE_POSITIONS: Array[Vector2] = [
 @onready var status_label: Label = $UI/TopBar/TopVBox/StatusLabel
 @onready var primary_action: Button = $UI/BottomNav/BottomHBox/CenterCTA
 @onready var debug_panel: Control = $UI/DebugPanel
+@onready var view_selector: OptionButton = $UI/TopBar/TopVBox/HeaderHBox/ViewSelector
 
 
 func _ready() -> void:
@@ -22,6 +23,8 @@ func _ready() -> void:
 	primary_action.text = "VISTA RPG"
 	primary_action.disabled = true
 	debug_panel.visible = false
+	view_selector.item_selected.connect(_on_view_selected)
+	_apply_view_mode(0)
 	queue_redraw()
 
 
@@ -85,3 +88,32 @@ func _build_tree_collisions() -> void:
 		collision.shape = shape
 		tree_body.add_child(collision)
 		add_child(tree_body)
+
+
+func _on_view_selected(index: int) -> void:
+	_apply_view_mode(index)
+
+
+func _apply_view_mode(index: int) -> void:
+	var camera := player.get_node_or_null("Camera2D") as Camera2D
+	if camera == null:
+		return
+	match index:
+		0:
+			camera.zoom = Vector2(1.6, 1.6)
+			status_label.text = "Vista RPG · Mover: WASD o flechas · Zoom: rueda"
+			primary_action.text = "VISTA RPG"
+			primary_action.disabled = true
+			player.visible = true
+		1:
+			camera.zoom = Vector2(0.75, 0.75)
+			status_label.text = "Vista GPS / Isla · Explora la isla · Zoom: rueda"
+			primary_action.text = "VISTA GPS"
+			primary_action.disabled = true
+			player.visible = true
+		2:
+			camera.zoom = Vector2(0.35, 0.35)
+			status_label.text = "Atlas / Mundo · Vista general · Zoom: rueda"
+			primary_action.text = "VISTA MUNDO"
+			primary_action.disabled = true
+			player.visible = true
