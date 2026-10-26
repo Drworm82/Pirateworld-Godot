@@ -9,7 +9,7 @@ const TREE_POSITIONS: Array[Vector2] = [
 	Vector2(520, 850), Vector2(590, 900), Vector2(660, 850)
 ]
 
-@onready var player: RPGPlayer = $Player
+@onready var player: CharacterBody2D = $Player
 
 
 func _ready() -> void:
