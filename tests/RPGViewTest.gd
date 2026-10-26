@@ -39,8 +39,12 @@ func _run_test() -> void:
 		if child is StaticBody2D and child.name.begins_with("TreeObstacle"):
 			obstacles += 1
 	_expect(obstacles >= 10, "la isla crea obstáculos sólidos para los árboles")
-	_expect(view.get_node_or_null("HUD/Title") is Label, "la vista incluye título")
-	_expect(view.get_node_or_null("HUD/Instructions") is Label, "la vista muestra controles")
+	_expect(view.get_node_or_null("UI/TopBar/TopVBox/HeaderHBox/TitleLabel") is Label, "la vista reutiliza el HUD compartido de AutoNav")
+	_expect(view.get_node_or_null("UI/TopBar/TopVBox/StatusLabel") is Label, "el HUD muestra controles contextuales de la vista RPG")
+	_expect((view.get_node("UI/TopBar/TopVBox/StatusLabel") as Label).text.contains("WASD"), "el HUD indica cómo mover al personaje")
+	_expect(view.get_node_or_null("UI/BottomNav/BottomHBox/InventoryButton") is Button, "el HUD conserva la navegación inferior de AutoNav")
+	_expect(view.get_node_or_null("UI/DestinationDialog") is ConfirmationDialog, "el HUD compartido conserva los diálogos de navegación")
+	_expect(not (view.get_node("UI/DebugPanel") as Control).visible, "el panel de depuración de AutoNav no aparece en RPG")
 
 	print("RESULTADO: %s (%d fallos)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(0 if _failures == 0 else 1)
