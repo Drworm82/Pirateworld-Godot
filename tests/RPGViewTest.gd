@@ -23,6 +23,8 @@ func _run_test() -> void:
 	if player != null:
 		_expect(player.get_node_or_null("CollisionShape2D") is CollisionShape2D, "el personaje tiene colisión")
 		_expect(player.get_node_or_null("Camera2D") is Camera2D, "el personaje tiene cámara")
+		var camera := player.get_node_or_null("Camera2D") as Camera2D
+		_expect(camera.zoom.x >= 2.0 and camera.zoom.y >= 2.0, "la cámara encuadra de cerca el terreno local")
 		_expect(player.global_position == Vector2(960.0, 640.0), "el personaje aparece en el centro de la isla")
 
 	var obstacles := 0
