@@ -1,4 +1,4 @@
-[gd_scene load_steps=1 format=3]
+[gd_scene load_steps=2 format=3]
 
 [node name="AutoNavHUD" type="CanvasLayer"]
 
@@ -20,6 +20,17 @@ theme_override_constants/separation = 8
 custom_minimum_size = Vector2(48, 42)
 layout_mode = 2
 text = "☰"
+
+[node name="ViewSelector" type="OptionButton" parent="TopBar/TopVBox/HeaderHBox"]
+layout_mode = 2
+item_count = 3
+selected = 0
+popup/item_0/text = "RPG"
+popup/item_0/id = 0
+popup/item_1/text = "GPS / Isla"
+popup/item_1/id = 1
+popup/item_2/text = "Atlas / Mundo"
+popup/item_2/id = 2
 
 [node name="TitleLabel" type="Label" parent="TopBar/TopVBox/HeaderHBox"]
 layout_mode = 2
