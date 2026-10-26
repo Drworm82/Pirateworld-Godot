@@ -43,6 +43,19 @@ func _run_test() -> void:
 			obstacles += 1
 	_expect(obstacles >= 10, "la isla crea obstáculos sólidos para los árboles")
 	_expect(view.get_node_or_null("UI/TopBar/TopVBox/HeaderHBox/TitleLabel") is Label, "la vista reutiliza el HUD compartido de AutoNav")
+	var view_selector := view.get_node_or_null("UI/TopBar/TopVBox/HeaderHBox/ViewSelector") as OptionButton
+	_expect(view_selector != null, "el HUD incluye selector de vistas")
+	if view_selector != null:
+		_expect(view_selector.item_count == 3, "el selector ofrece RPG, GPS/isla y Atlas/mundo")
+		view_selector.select(1)
+		view_selector.item_selected.emit(1)
+		_expect(is_equal_approx((player.get_node("Camera2D") as Camera2D).zoom.x, 0.75), "GPS utiliza su escala de zoom")
+		view_selector.select(2)
+		view_selector.item_selected.emit(2)
+		_expect(is_equal_approx((player.get_node("Camera2D") as Camera2D).zoom.x, 0.35), "Atlas utiliza su escala de zoom")
+		view_selector.select(0)
+		view_selector.item_selected.emit(0)
+		_expect(is_equal_approx((player.get_node("Camera2D") as Camera2D).zoom.x, 1.6), "RPG recupera su escala de zoom")
 	_expect(view.get_node_or_null("UI/TopBar/TopVBox/StatusLabel") is Label, "el HUD muestra controles contextuales de la vista RPG")
 	_expect((view.get_node("UI/TopBar/TopVBox/StatusLabel") as Label).text.contains("WASD"), "el HUD indica cómo mover al personaje")
 	_expect(view.get_node_or_null("UI/BottomNav/BottomHBox/InventoryButton") is Button, "el HUD conserva la navegación inferior de AutoNav")
