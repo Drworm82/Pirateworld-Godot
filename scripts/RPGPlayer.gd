@@ -16,6 +16,9 @@ const ACTION_KEYS := {
 func _ready() -> void:
 	_ensure_input_actions()
 	camera.enabled = true
+	# Close local framing inspired by classic top-down SNES/GBA RPGs.
+	# At 2.4x, the viewport shows roughly 533x300 world units at 1280x720.
+	camera.zoom = Vector2(2.4, 2.4)
 	camera.limit_left = 0
 	camera.limit_top = 0
 	camera.limit_right = 1920
