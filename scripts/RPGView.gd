@@ -159,14 +159,14 @@ func _apply_view_mode(index: int) -> void:
 			primary_action.disabled = true
 			player.visible = true
 		1:
-			camera.zoom = Vector2(0.75, 0.75)
+			camera.zoom = Vector2(0.55, 0.55)
 			camera.position = Vector2.ZERO
 			status_label.text = "Vista GPS / Isla · Explora la isla · Zoom: rueda"
 			primary_action.text = "VISTA GPS"
 			primary_action.disabled = true
 			player.visible = true
 		2:
-			camera.zoom = Vector2(0.75, 0.75)
+			camera.zoom = Vector2(0.35, 0.35)
 			camera.position = Vector2.ZERO
 			status_label.text = "Atlas / Mundo · Vista general · Zoom: rueda"
 			primary_action.text = "VISTA MUNDO"
