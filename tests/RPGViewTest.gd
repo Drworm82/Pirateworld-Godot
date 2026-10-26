@@ -1,0 +1,45 @@
+extends SceneTree
+
+var _failures := 0
+
+
+func _initialize() -> void:
+	call_deferred("_run_test")
+
+
+func _run_test() -> void:
+	var packed_scene := load("res://RPGView.tscn") as PackedScene
+	_expect(packed_scene != null, "RPGView.tscn carga como PackedScene")
+	if packed_scene == null:
+		quit(1)
+		return
+
+	var view := packed_scene.instantiate() as Node2D
+	root.add_child(view)
+	await process_frame
+
+	var player := view.get_node_or_null("Player") as CharacterBody2D
+	_expect(player != null, "la vista incluye un personaje CharacterBody2D")
+	if player != null:
+		_expect(player.get_node_or_null("CollisionShape2D") is CollisionShape2D, "el personaje tiene colisión")
+		_expect(player.get_node_or_null("Camera2D") is Camera2D, "el personaje tiene cámara")
+		_expect(player.global_position == Vector2(960.0, 640.0), "el personaje aparece en el centro de la isla")
+
+	var obstacles := 0
+	for child in view.get_children():
+		if child is StaticBody2D and child.name.begins_with("TreeObstacle"):
+			obstacles += 1
+	_expect(obstacles >= 10, "la isla crea obstáculos sólidos para los árboles")
+	_expect(view.get_node_or_null("HUD/Title") is Label, "la vista incluye título")
+	_expect(view.get_node_or_null("HUD/Instructions") is Label, "la vista muestra controles")
+
+	print("RESULTADO: %s (%d fallos)" % ["PASS" if _failures == 0 else "FAIL", _failures])
+	quit(0 if _failures == 0 else 1)
+
+
+func _expect(condition: bool, message: String) -> void:
+	if condition:
+		print("OK: ", message)
+	else:
+		_failures += 1
+		push_error("FALLO: " + message)
